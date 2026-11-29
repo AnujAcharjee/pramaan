@@ -2,33 +2,13 @@
 
 This guide provides a comprehensive walkthrough of the complete **Authorization Code Flow with PKCE** (RFC 7636) and **OpenID Connect Core 1.0** implementation against Pramaan.
 
-> 💡 **Using Node.js or TypeScript?** You do not need to implement this protocol manually. The official SDK [**`@anuj304/pramaan`**](./03-sdk-guide.md) implements automated PKCE, cryptographic state verification, token exchange, and JWKS verification out-of-the-box.
+> **Using Node.js or TypeScript?** You do not need to implement this protocol manually. The official SDK [**`@anuj304/pramaan`**](./03-sdk-guide.md) implements automated PKCE, cryptographic state verification, token exchange, and JWKS verification out-of-the-box.
 
 ---
 
 ## 1. Flow Overview
 
-```
-[ User Browser / App ]            [ Your Backend ]                 [ Pramaan IdP ]
-          │                              │                                │
-          │ ── 1. Initiate Login ──────► │                                │
-          │                              │ ── 2. Create PKCE, state ───►  │
-          │ ◄── 3. Redirect to Pramaan ── │                                │
-          │                                                               │
-          │ ── 4. Authenticate & Grant Consent (Web or Headless) ───────► │
-          │                                                               │
-          │ ◄── 5. Redirect to callback (?code=xxx&state=yyy) ─────────── │
-          │                                                               │
-          │ ── 6. Deliver callback ────► │                                │
-          │                              │ ── 7. POST /api/oauth/token ─► │
-          │                              │       (code + code_verifier)   │
-          │                              │ ◄── 8. Access & ID Tokens ──── │
-          │                              │                                │
-          │                              │ ── 9. GET /userinfo ─────────► │
-          │                              │ ◄── 10. User profile claims ── │
-          │                              │                                │
-          │ ◄── 11. App Session Created ─ │                                │
-```
+![Pramaan OAuth 2.0 and OIDC Flow](./assets/oauth-flow.jpg)
 
 ---
 

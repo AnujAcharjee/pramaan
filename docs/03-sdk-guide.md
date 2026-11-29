@@ -4,13 +4,13 @@ The easiest and most secure way to integrate a Node.js or TypeScript application
 
 The SDK automatically handles:
 
-- ✅ **OIDC Discovery** from `/.well-known/openid-configuration`
-- ✅ **PKCE S256** code challenge and verifier generation (RFC 7636)
-- ✅ **CSRF & State defense** with constant-time verification
-- ✅ **Nonce management** & ID token validation
-- ✅ **Token exchange** with `client_secret_post`
-- ✅ **RS256 JWT signature verification** via dynamic JWKS key discovery
-- ✅ **UserInfo retrieval** for user profile claims
+- **OIDC Discovery** from `/.well-known/openid-configuration`
+- **PKCE S256** code challenge and verifier generation (RFC 7636)
+- **CSRF & State defense** with constant-time verification
+- **Nonce management** & ID token validation
+- **Token exchange** with `client_secret_post`
+- **RS256 JWT signature verification** via dynamic JWKS key discovery
+- **UserInfo retrieval** for user profile claims
 
 ---
 
@@ -24,7 +24,7 @@ _(Requires Node.js >= 18.0.0)_
 
 ---
 
-## ⚡ Quick Setup with AI Agents
+## Quick Setup with AI Agents
 
 If you are using an AI coding assistant (like **Antigravity**, **Cursor**, **Claude Code**, **Windsurf**, or **GitHub Copilot**), copy and paste this prompt to integrate the Pramaan SDK into your Node.js/TypeScript application automatically:
 

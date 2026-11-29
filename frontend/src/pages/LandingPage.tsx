@@ -420,12 +420,19 @@ app.get('/api/auth/callback', async (req, res) => {
                 </div>
               </div>
 
-              <div className="mt-8 pt-6 border-t border-slate-200 dark:border-neutral-800 flex items-center gap-4">
+              <div className="mt-8 pt-6 border-t border-slate-200 dark:border-neutral-800 flex flex-wrap items-center gap-6">
+                <Link
+                  to="/docs/sdk-guide"
+                  className="text-xs font-semibold text-[#FA812F] hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Read SDK Documentation</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
                 <a
                   href="https://github.com/anuj304/Pramaan-IdP/tree/main/application/sdk"
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs font-semibold text-[#FA812F] hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-slate-600 dark:text-neutral-400 hover:text-[#FA812F] hover:underline inline-flex items-center gap-1"
                 >
                   <span>Explore SDK Repository</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -643,10 +650,10 @@ app.get('/api/auth/callback', async (req, res) => {
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
-                  to={isAuthenticated ? "/account" : "/developer"}
+                  to="/docs"
                   className="w-full sm:w-auto px-6 py-3.5 rounded-lg border border-slate-300 dark:border-neutral-800 text-sm font-semibold text-slate-700 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-900 transition-colors"
                 >
-                  {isAuthenticated ? "User Account Portal" : "Go to Developer Hub"}
+                  Read Documentation
                 </Link>
               </div>
             </div>

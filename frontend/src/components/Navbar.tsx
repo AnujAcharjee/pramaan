@@ -51,6 +51,9 @@ export function Navbar() {
             <a href="/#features" className="hover:text-[#FA812F] dark:hover:text-[#FA812F] transition-colors">
               Why Pramaan
             </a>
+            <Link to="/docs" className="hover:text-[#FA812F] dark:hover:text-[#FA812F] transition-colors">
+              Docs
+            </Link>
           </nav>
         )}
 

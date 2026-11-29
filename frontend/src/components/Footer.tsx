@@ -88,15 +88,12 @@ export function Footer() {
                 </a>
               </li>
               <li>
-                <a
-                  href="https://pramaan.anujacharjee.com"
-                  target="_blank"
-                  rel="noreferrer"
+                <Link
+                  to="/docs"
                   className="hover:text-[#FA812F] transition-colors inline-flex items-center gap-1.5"
                 >
                   <span>Documentation</span>
-                  <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-                </a>
+                </Link>
               </li>
               <li>
                 <a

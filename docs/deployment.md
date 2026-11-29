@@ -8,29 +8,7 @@ This guide walks you through deploying and self-hosting **Pramaan** using its mo
 
 ## 1. System Architecture
 
-```
-[ Client Application / SDK ]
-            │
-            ▼
-┌──────────────────────────┐           ┌──────────────────────────┐
-│   Frontend (Vercel SPA)  │           │   Backend (AWS EC2 VM)   │
-│   React 19 + Tailwind v4 │ ◄───────► │   Caddy Reverse Proxy    │
-│   https://auth.domain.com│           │   (Automatic HTTPS / TLS)│
-└──────────────────────────┘           └────────────┬─────────────┘
-                                                    │
-                                                    ▼
-                                       ┌──────────────────────────┐
-                                       │    Pramaan Container     │
-                                       │   (oven/bun:1-alpine)    │
-                                       │   Headless REST & OIDC   │
-                                       └───────┬──────────┬───────┘
-                                               │          │
-                                               ▼          ▼
-                                       ┌────────────┐ ┌───────────┐
-                                       │ PostgreSQL │ │   Redis   │
-                                       │ (Neon/RDS) │ │(Upstash)  │
-                                       └────────────┘ └───────────┘
-```
+![Pramaan System Architecture](./assets/system-architecture.jpg)
 
 ---
 

@@ -31,7 +31,7 @@ After creating the client:
 - **Client ID**: A unique, public identifier (e.g. `cli_a1b2c3d4e5f6...`) included in all authorization requests.
 - **Client Secret**: A 64-character high-entropy cryptographic secret issued for Confidential clients.
 
-> ⚠️ **Important:** The client secret is displayed in full **only once** upon creation or rotation. Copy and store it immediately in your application's secure secret manager or `.env` file. Never commit client secrets to version control.
+> **Important:** The client secret is displayed in full **only once** upon creation or rotation. Copy and store it immediately in your application's secure secret manager or `.env` file. Never commit client secrets to version control.
 
 ---
 
