@@ -34,6 +34,17 @@ export const OAUTH_CLIENT_TYPES = {
 } as const;
 export type OAuthClientType = (typeof OAUTH_CLIENT_TYPES)[keyof typeof OAUTH_CLIENT_TYPES];
 
+export const OAUTH_APPLICATION_TYPES = {
+  WEB: 'WEB',
+  ANDROID: 'ANDROID',
+  IOS: 'IOS',
+  CHROME_EXTENSION: 'CHROME_EXTENSION',
+  DESKTOP: 'DESKTOP',
+  TV_LIMITED_INPUT: 'TV_LIMITED_INPUT',
+} as const;
+export type OAuthApplicationType =
+  (typeof OAUTH_APPLICATION_TYPES)[keyof typeof OAUTH_APPLICATION_TYPES];
+
 export const OAUTH_CLIENT_ENVIRONMENTS = {
   DEVELOPMENT: 'development',
   PRODUCTION: 'production',

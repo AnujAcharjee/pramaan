@@ -312,7 +312,7 @@ export function LandingPage() {
             <h2 id="landing-sdk-title">From install to callback.</h2>
             <p className="landing-intro">The SDK generates PKCE challenges, checks state, and verifies ID tokens. This example uses Express.</p>
             <div className="landing-actions">
-              <Link to="/docs/sdk-guide" className="landing-text-link">
+              <Link to="/developer?tab=docs&doc=sdk-guide" className="landing-text-link">
                 Read the SDK guide <ArrowRight size={16} />
               </Link>
               <a href="https://github.com/anuj304/Pramaan-IdP/tree/main/application/sdk" target="_blank" rel="noreferrer" className="landing-text-link landing-text-link-muted">
@@ -398,7 +398,7 @@ export function LandingPage() {
             <Link to={startUrl} className="landing-button landing-button-primary">
               {startLabel} <ArrowRight size={17} />
             </Link>
-            <Link to="/docs" className="landing-button landing-button-secondary">
+            <Link to="/developer?tab=docs" className="landing-button landing-button-secondary">
               Read documentation
             </Link>
           </div>

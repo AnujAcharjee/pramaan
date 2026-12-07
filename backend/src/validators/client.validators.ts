@@ -2,8 +2,10 @@ import { z } from 'zod';
 import {
   OAUTH_CLIENT_TYPES,
   OAUTH_CLIENT_ENVIRONMENTS,
+  OAUTH_APPLICATION_TYPES,
   type OAuthClientType,
   type OAuthClientEnvironment,
+  type OAuthApplicationType,
 } from '../utils/constant.js';
 import { UtilFields } from './util.fields.js';
 
@@ -13,12 +15,20 @@ export class ClientZSchema {
   static addClientSchema = z.object({
     body: z.object({
       name: z.string().trim().min(1, 'Client name is required'),
+      project_id: z.string().optional(),
       has_domain: z.enum(['yes', 'no']).optional(),
       domain: z.string().optional(),
       slug: z.string().optional(),
+      application_type: z
+        .enum(
+          Object.values(OAUTH_APPLICATION_TYPES) as [OAuthApplicationType, ...OAuthApplicationType[]],
+        )
+        .optional(),
       client_type: z
         .enum(Object.values(OAUTH_CLIENT_TYPES) as [OAuthClientType, ...OAuthClientType[]])
         .optional(),
+      javascript_origins: z.array(z.string()).optional(),
+      redirect_uris: z.array(z.string()).optional(),
     }),
   });
 

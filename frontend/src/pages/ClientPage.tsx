@@ -3,32 +3,29 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Key,
-  Globe,
   Plus,
   Trash2,
   Copy,
   Check,
-  ShieldCheck,
   RefreshCw,
   Lock,
   ArrowRight,
   AlertCircle,
-  Clock,
   Edit3,
   X,
-  Rocket,
-  Server,
-  Terminal,
   Sliders,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { getApplicationTypeLabel, type OAuthApplicationType } from '../types/developer';
 
 interface ClientDetail {
   id: string;
+  projectId?: string | null;
   name: string;
   domain: string;
   avatar?: string | null;
+  applicationType?: OAuthApplicationType;
   domainStatus: 'PENDING' | 'VERIFIED';
   domainVerificationToken?: string | null;
   domainVerificationMethod?: string;
@@ -36,6 +33,7 @@ interface ClientDetail {
   clientType: 'CONFIDENTIAL' | 'PUBLIC';
   environment: 'development' | 'production' | 'DEVELOPMENT' | 'PRODUCTION';
   enforcePKCE: boolean;
+  javascriptOrigins?: string[];
   redirectURIs: string[];
   isActive: boolean;
   createdAt?: string;
@@ -52,14 +50,12 @@ export function ClientPage() {
   const [error, setError] = useState('');
   const [clientSecret, setClientSecret] = useState('pramaan_sec_****************************');
   const [secretRevealed, setSecretRevealed] = useState(false);
+  const [newOrigin, setNewOrigin] = useState('');
   const [newUri, setNewUri] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Action loaders
-  const [verifying, setVerifying] = useState(false);
   const [rotating, setRotating] = useState(false);
-  const [switchingEnv, setSwitchingEnv] = useState(false);
-  const [switchingType, setSwitchingType] = useState(false);
   const [togglingPkce, setTogglingPkce] = useState(false);
   const [togglingStatus, setTogglingStatus] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -106,99 +102,18 @@ export function ClientPage() {
     }
   }, [isAuthenticated, id, fetchClient]);
 
-  // ----------------- ENVIRONMENT SWITCHER -----------------
-  const handleSwitchEnvironment = async () => {
-    if (!id || !client) return;
-    const isCurrentProd = String(client.environment).toLowerCase() === 'production';
-    const nextEnv = isCurrentProd ? 'development' : 'production';
-
-    if (nextEnv === 'production') {
-      if (client.domainStatus !== 'VERIFIED') {
-        showToast(
-          'error',
-          `Cannot switch to Production: domain "${client.domain}" must be verified via DNS TXT record first.`
-        );
-        return;
-      }
-      if (
-        !confirm(
-          `Switching to Production mode enforces HTTPS-only callbacks matching your verified domain "${client.domain}". Any development redirect URIs will be cleared. Continue?`
-        )
-      ) {
-        return;
-      }
+  useEffect(() => {
+    if (client) {
+      window.dispatchEvent(
+        new CustomEvent('pramaan:active-client', {
+          detail: { id: client.id, name: client.name, projectId: client.projectId },
+        }),
+      );
     }
-
-    setSwitchingEnv(true);
-    try {
-      const res = await fetch(`/api/v1/developer/clients/${encodeURIComponent(id)}/environment`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ environment: nextEnv }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setClient(data.client);
-        showToast('success', data.message || `Switched to ${nextEnv} mode.`);
-      } else {
-        const err = await res.json().catch(() => ({}));
-        showToast('error', err.message || 'Failed to switch environment mode.');
-      }
-    } catch {
-      showToast('error', 'Error connecting to developer service.');
-    } finally {
-      setSwitchingEnv(false);
-    }
-  };
-
-  // ----------------- CLIENT TYPE SWITCHER -----------------
-  const handleSwitchClientType = async () => {
-    if (!id || !client) return;
-    const nextType = client.clientType === 'CONFIDENTIAL' ? 'PUBLIC' : 'CONFIDENTIAL';
-
-    if (
-      !confirm(
-        `Switch this application from ${client.clientType} to ${nextType}? ${
-          nextType === 'CONFIDENTIAL'
-            ? 'A new Client Secret will be generated for server-side token exchange.'
-            : 'Client Secret will be disabled in favor of PKCE (RFC 7636).'
-        }`
-      )
-    ) {
-      return;
-    }
-
-    setSwitchingType(true);
-    try {
-      const res = await fetch(`/api/v1/developer/clients/${encodeURIComponent(id)}/type`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ client_type: nextType }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setClient(data.client);
-        if (data.clientSecret) {
-          setClientSecret(data.clientSecret);
-          setSecretRevealed(true);
-          showToast('success', 'Switched to Confidential client. New secret generated!');
-        } else {
-          showToast('success', 'Switched to Public client with PKCE.');
-        }
-      } else {
-        const err = await res.json().catch(() => ({}));
-        showToast('error', err.message || 'Failed to switch client type.');
-      }
-    } catch {
-      showToast('error', 'Error connecting to developer service.');
-    } finally {
-      setSwitchingType(false);
-    }
-  };
+    return () => {
+      window.dispatchEvent(new CustomEvent('pramaan:active-client', { detail: null }));
+    };
+  }, [client]);
 
   // ----------------- TOGGLE PKCE -----------------
   const handleTogglePkce = async () => {
@@ -292,6 +207,79 @@ export function ClientPage() {
     }
   };
 
+  // ----------------- JAVASCRIPT ORIGINS -----------------
+  const handleAddOrigin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newOrigin || !id) return;
+    const trimmed = newOrigin.trim();
+    if (client?.javascriptOrigins?.includes(trimmed)) {
+      showToast('info', 'This JavaScript origin is already registered.');
+      return;
+    }
+
+    try {
+      const res = await fetch(
+        `/api/v1/developer/clients/${encodeURIComponent(id)}/javascript-origins`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ origin: trimmed }),
+        },
+      );
+
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const savedOrigin = data.origin || trimmed;
+        setClient((prev) =>
+          prev
+            ? { ...prev, javascriptOrigins: [...(prev.javascriptOrigins || []), savedOrigin] }
+            : null,
+        );
+        setNewOrigin('');
+        showToast('success', 'Authorized JavaScript origin added.');
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast('error', err.message || 'Failed to add JavaScript origin.');
+      }
+    } catch {
+      showToast('error', 'Error connecting to backend.');
+    }
+  };
+
+  const handleRemoveOrigin = async (origin: string) => {
+    if (!id) return;
+
+    try {
+      const res = await fetch(
+        `/api/v1/developer/clients/${encodeURIComponent(id)}/javascript-origins`,
+        {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ origin }),
+        },
+      );
+
+      if (res.ok) {
+        setClient((prev) =>
+          prev
+            ? {
+                ...prev,
+                javascriptOrigins: (prev.javascriptOrigins || []).filter((o) => o !== origin),
+              }
+            : null,
+        );
+        showToast('info', 'JavaScript origin removed.');
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast('error', err.message || 'Failed to remove JavaScript origin.');
+      }
+    } catch {
+      showToast('error', 'Error connecting to backend.');
+    }
+  };
+
   const handleRemoveUri = async (uri: string) => {
     if (!id) return;
 
@@ -351,34 +339,6 @@ export function ClientPage() {
       showToast('error', 'Error connecting to backend.');
     } finally {
       setRotating(false);
-    }
-  };
-
-  // ----------------- DOMAIN VERIFICATION -----------------
-  const handleVerifyDomain = async () => {
-    if (!id) return;
-    setVerifying(true);
-
-    try {
-      const res = await fetch(`/api/v1/developer/clients/${encodeURIComponent(id)}/verify-domain`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data.client) {
-          setClient(data.client);
-        }
-        showToast('success', 'Domain ownership verified! Your application is now production ready.');
-      } else {
-        const err = await res.json().catch(() => ({}));
-        showToast('error', err.message || 'DNS verification record not found yet. Please allow DNS propagation time.');
-      }
-    } catch {
-      showToast('error', 'Error connecting to DNS verification service.');
-    } finally {
-      setVerifying(false);
     }
   };
 
@@ -521,284 +481,66 @@ export function ClientPage() {
 
   const clientId = client?.id || id || '';
   const clientName = client?.name || 'OAuth Application';
-  const environment = String(client?.environment || 'development').toUpperCase();
-  const isProd = String(client?.environment || '').toLowerCase() === 'production';
-  const domain = client?.domain || 'localhost';
-  const domainStatus = client?.domainStatus || 'PENDING';
+  const javascriptOrigins = client?.javascriptOrigins || [];
   const redirectUris = client?.redirectURIs || [];
-  const verificationToken = client?.domainVerificationToken || 'pending-token-generation';
+  const applicationTypeLabel = getApplicationTypeLabel(client?.applicationType);
   const clientType = client?.clientType || 'CONFIDENTIAL';
   const enforcePKCE = client?.enforcePKCE ?? true;
   const isActive = client?.isActive ?? true;
 
-  const authEndpoint = `${window.location.origin}/api/oauth/authorize`;
-  const tokenEndpoint = `${window.location.origin}/api/oauth/token`;
-  const userinfoEndpoint = `${window.location.origin}/userinfo`;
-  const discoveryDoc = `${window.location.origin}/.well-known/openid-configuration`;
-  const jwksUri = `${window.location.origin}/.well-known/jwks.json`;
-
   return (
-    <div className="app-workspace py-10 transition-colors">
-      
-      {/* Top Breadcrumb & Actions Bar */}
-      <div className="mb-6">
-        <Link
-          to="/developer"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-neutral-400 hover:text-[#FA812F] transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Developer Hub</span>
-        </Link>
-      </div>
-
+    <div className="app-workspace py-8 transition-colors">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 mb-8">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
-            <h1 className="app-screen-title">
-              {clientName}
-            </h1>
+      <div className="app-workspace-heading flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="app-screen-title break-words min-w-0">
+            {clientName}
+          </h1>
 
-            {/* Environment Badge */}
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-xs font-mono font-bold border ${
-                isProd
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                  : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
-              }`}
-            >
-              {environment}
-            </span>
+          {/* Application Type Badge */}
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-neutral-900 text-slate-700 dark:text-neutral-300 border border-slate-200 dark:border-neutral-800">
+            {applicationTypeLabel}
+          </span>
 
-            {/* Type Badge */}
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 dark:bg-neutral-900 text-slate-600 dark:text-neutral-400 border border-slate-200 dark:border-neutral-800">
-              {clientType}
-            </span>
-
-            {/* Active / Suspended Badge */}
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                isActive
-                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
-                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
-              }`}
-            >
-              {isActive ? 'Active' : 'Suspended'}
-            </span>
-          </div>
-
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-neutral-400 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1">
-              <Globe className="w-3.5 h-3.5 text-slate-400" />
-              <strong className="text-slate-700 dark:text-neutral-300">{domain}</strong>
-            </span>
-            <span>•</span>
-            {domainStatus === 'VERIFIED' ? (
-              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold text-xs">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Domain Verified
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-amber-500 font-semibold text-xs">
-                <Clock className="w-3.5 h-3.5" />
-                DNS TXT Verification Required for Production
-              </span>
-            )}
-          </p>
-        </div>
-
-        {/* Quick Top Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Switch Environment Button */}
-          <button
-            onClick={handleSwitchEnvironment}
-            disabled={switchingEnv}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors ${
-              isProd
-                ? 'border border-amber-300 dark:border-amber-700/50 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/20'
-                : 'btn-orange'
+          {/* Active / Suspended Badge */}
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+              isActive
+                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
             }`}
           >
-            <Rocket className={`w-3.5 h-3.5 ${switchingEnv ? 'animate-spin' : ''}`} />
-            <span>
-              {switchingEnv
-                ? 'Switching…'
-                : isProd
-                ? 'Switch to Development'
-                : 'Switch to Production'}
-            </span>
-          </button>
+            {isActive ? 'Active' : 'Suspended'}
+          </span>
+        </div>
 
+        {/* Top Actions: Edit Name + Delete */}
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={openEditModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-neutral-800 text-xs font-semibold text-slate-700 dark:text-neutral-300 hover:border-[#FA812F] hover:text-[#FA812F] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-neutral-800 bg-white dark:bg-black text-xs font-semibold text-slate-700 dark:text-neutral-300 hover:border-[#FA812F] hover:text-[#FA812F] transition-colors cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
-            <span>Edit App</span>
+            <span>Edit Name</span>
           </button>
 
           <button
-            onClick={handleRotateSecret}
-            disabled={rotating || clientType === 'PUBLIC'}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-neutral-800 text-xs font-semibold text-slate-700 dark:text-neutral-300 hover:bg-slate-50 dark:hover:bg-neutral-900 transition-colors cursor-pointer disabled:opacity-40"
-            title={clientType === 'PUBLIC' ? 'Public clients do not use client secrets' : 'Rotate Client Secret'}
+            type="button"
+            onClick={handleDeleteClient}
+            disabled={deleting}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-black text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${rotating ? 'animate-spin' : ''}`} />
-            <span>Rotate Secret</span>
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>{deleting ? 'Deleting…' : 'Delete Client'}</span>
           </button>
         </div>
       </div>
 
       {/* Main Console Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        
-        {/* Left Column: Developer Architecture, Options & Credentials */}
+        {/* Left Column: Credentials, Security & Endpoints */}
         <div className="lg:col-span-6 space-y-6">
-
-          {/* 1. DEVELOPER CONTROLS & ENVIRONMENT OPTIONS */}
-          <div className="app-panel p-6 sm:p-8">
-            <h2 className="app-panel-title mb-2 flex items-center gap-2">
-              <Sliders className="w-5 h-5 text-[#FA812F]" />
-              <span>Developer Options & Architecture</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-6">
-              Configure OAuth 2.0 operational behavior, runtime environment, and security policies.
-            </p>
-
-            <div className="space-y-4">
-              
-              {/* Option A: Environment Mode (Dev vs Prod) */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50/50 dark:bg-neutral-900/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Environment Mode
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
-                        isProd
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                      }`}
-                    >
-                      {environment}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
-                    {isProd
-                      ? 'Production mode enforces strict HTTPS callbacks matching your verified domain.'
-                      : 'Development mode allows localhost, http callbacks, and unverified domains for testing.'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleSwitchEnvironment}
-                  disabled={switchingEnv}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-black text-xs font-semibold text-slate-700 dark:text-neutral-300 hover:text-[#FA812F] hover:border-[#FA812F] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  {isProd ? 'Switch to Dev' : 'Switch to Prod'}
-                </button>
-              </div>
-
-              {/* Option B: Client Authentication Type (Confidential vs Public) */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50/50 dark:bg-neutral-900/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Client Type
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-200 dark:bg-neutral-800 text-slate-700 dark:text-neutral-300">
-                      {clientType}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
-                    {clientType === 'CONFIDENTIAL'
-                      ? 'Confidential clients (backend servers) authenticate with client_secret.'
-                      : 'Public clients (SPAs/Mobile apps) authenticate via PKCE without secrets.'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleSwitchClientType}
-                  disabled={switchingType}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-black text-xs font-semibold text-slate-700 dark:text-neutral-300 hover:text-[#FA812F] hover:border-[#FA812F] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  {clientType === 'CONFIDENTIAL' ? 'Make Public' : 'Make Confidential'}
-                </button>
-              </div>
-
-              {/* Option C: PKCE Enforcement (RFC 7636) */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50/50 dark:bg-neutral-900/50 flex items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Enforce PKCE (RFC 7636)
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                        enforcePKCE
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-slate-200 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400'
-                      }`}
-                    >
-                      {enforcePKCE ? 'Required' : 'Optional'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
-                    Mandates S256 code_challenge parameter on /authorize requests to block interception attacks.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleTogglePkce}
-                  disabled={togglingPkce}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-black text-xs font-semibold text-slate-700 dark:text-neutral-300 hover:text-[#FA812F] hover:border-[#FA812F] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  {enforcePKCE ? 'Disable' : 'Enable'}
-                </button>
-              </div>
-
-              {/* Option D: Application Lifecycle Status */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50/50 dark:bg-neutral-900/50 flex items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Application Status
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                        isActive
-                          ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                          : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
-                      }`}
-                    >
-                      {isActive ? 'Active' : 'Suspended'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
-                    {isActive
-                      ? 'Application is accepting OAuth consent and token exchange requests.'
-                      : 'Application is paused; all OAuth handshakes are blocked.'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleToggleStatus}
-                  disabled={togglingStatus}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-black text-xs font-semibold text-slate-700 dark:text-neutral-300 hover:text-[#FA812F] hover:border-[#FA812F] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  {isActive ? 'Suspend' : 'Activate'}
-                </button>
-              </div>
-
-            </div>
-          </div>
-
-          {/* 2. OAUTH CREDENTIALS CARD */}
+          {/* 1. OAUTH CREDENTIALS CARD */}
           <div className="app-panel p-6 sm:p-8">
             <h2 className="app-panel-title mb-4 flex items-center gap-2">
               <Key className="w-5 h-5 text-[#FA812F]" />
@@ -832,108 +574,186 @@ export function ClientPage() {
             </div>
 
             {/* Client Secret */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
-                Client Secret
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type={secretRevealed ? 'text' : 'password'}
-                  readOnly
-                  value={clientSecret}
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 font-mono text-xs text-slate-700 dark:text-neutral-300"
-                />
-                {secretRevealed && (
+            {clientType === 'CONFIDENTIAL' && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                  Client Secret
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type={secretRevealed ? 'text' : 'password'}
+                    readOnly
+                    value={clientSecret}
+                    className="w-full px-3.5 py-2 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 font-mono text-xs text-slate-700 dark:text-neutral-300"
+                  />
+                  {secretRevealed && (
+                    <button
+                      onClick={() => copyToClipboard(clientSecret, 'clientSecret')}
+                      className="p-2 rounded-lg border border-slate-200 dark:border-neutral-800 hover:text-[#FA812F] transition-colors cursor-pointer shrink-0"
+                      title="Copy Secret"
+                    >
+                      {copiedKey === 'clientSecret' ? (
+                        <Check className="w-4 h-4 text-emerald-500" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </button>
+                  )}
                   <button
-                    onClick={() => copyToClipboard(clientSecret, 'clientSecret')}
-                    className="p-2 rounded-lg border border-slate-200 dark:border-neutral-800 hover:text-[#FA812F] transition-colors cursor-pointer shrink-0"
-                    title="Copy Secret"
+                    onClick={handleRotateSecret}
+                    disabled={rotating}
+                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-neutral-800 hover:text-[#FA812F] hover:border-[#FA812F] text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-40 transition-colors"
+                    title="Rotate Secret"
                   >
-                    {copiedKey === 'clientSecret' ? (
-                      <Check className="w-4 h-4 text-emerald-500" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
+                    {rotating ? 'Rotating…' : 'Rotate'}
                   </button>
-                )}
-                <button
-                  onClick={handleRotateSecret}
-                  disabled={rotating || clientType === 'PUBLIC'}
-                  className="px-3 py-2 rounded-lg border border-slate-200 dark:border-neutral-800 hover:text-[#FA812F] text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-40"
-                  title="Rotate Secret"
-                >
-                  Rotate
-                </button>
+                </div>
+                <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1.5">
+                  Client secret is encrypted at rest using envelope encryption. Click Rotate to generate a new secret if compromised.
+                </p>
               </div>
-              <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1">
-                Client secret is encrypted at rest using envelope encryption. Click Rotate to generate a new key if compromised.
-              </p>
-            </div>
-          </div>
-
-          {/* 3. DOMAIN VERIFICATION CARD */}
-          <div className="app-panel p-6 sm:p-8">
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="app-panel-title flex items-center gap-2">
-                <Globe className="w-5 h-5 text-[#FA812F]" />
-                <span>Domain Ownership Verification</span>
-              </h2>
-              {domainStatus === 'VERIFIED' && (
-                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <ShieldCheck className="w-4 h-4" /> Verified
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-4 leading-relaxed">
-              To promote this client to Production mode, add a DNS TXT record to verify you own this domain:
-            </p>
-
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 font-mono text-xs text-slate-700 dark:text-neutral-300 mb-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span>
-                  <strong className="text-slate-400">Type:</strong> TXT
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="truncate mr-2">
-                  <strong className="text-slate-400">Host:</strong> _pramaan-verification.{domain}
-                </span>
-                <button
-                  onClick={() => copyToClipboard(`_pramaan-verification.${domain}`, 'host')}
-                  className="text-slate-400 hover:text-[#FA812F] p-0.5 cursor-pointer"
-                >
-                  {copiedKey === 'host' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="truncate mr-2">
-                  <strong className="text-slate-400">Value:</strong> pramaan-verification={verificationToken}
-                </span>
-                <button
-                  onClick={() => copyToClipboard(`pramaan-verification=${verificationToken}`, 'val')}
-                  className="text-slate-400 hover:text-[#FA812F] p-0.5 cursor-pointer"
-                >
-                  {copiedKey === 'val' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </div>
-
-            {domainStatus !== 'VERIFIED' && domain !== 'localhost' && (
-              <button
-                onClick={handleVerifyDomain}
-                disabled={verifying}
-                className="btn-orange px-4 py-2 text-xs font-semibold w-full flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
-                <span>Verify DNS TXT Record</span>
-              </button>
             )}
           </div>
 
+          {/* 2. SECURITY & STATUS */}
+          <div className="app-panel p-6 sm:p-8">
+            <h2 className="app-panel-title mb-2 flex items-center gap-2">
+              <Sliders className="w-5 h-5 text-[#FA812F]" />
+              <span>Security & Status</span>
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-5">
+              Configure PKCE enforcement and whether this client accepts OAuth requests.
+            </p>
+
+            <div className="space-y-4">
+              {/* PKCE Enforcement (RFC 7636) */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50/50 dark:bg-neutral-900/50 flex items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      Enforce PKCE (RFC 7636)
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                        enforcePKCE
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-slate-200 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400'
+                      }`}
+                    >
+                      {enforcePKCE ? 'Required' : 'Optional'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
+                    Mandates S256 code_challenge on /authorize requests.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleTogglePkce}
+                  disabled={togglingPkce}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-black text-xs font-semibold text-slate-700 dark:text-neutral-300 hover:text-[#FA812F] hover:border-[#FA812F] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {enforcePKCE ? 'Disable' : 'Enable'}
+                </button>
+              </div>
+
+              {/* Application Lifecycle Status */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50/50 dark:bg-neutral-900/50 flex items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      Client Status
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                        isActive
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                      }`}
+                    >
+                      {isActive ? 'Active' : 'Suspended'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-0.5">
+                    {isActive
+                      ? 'Accepting OAuth consent and token exchange requests.'
+                      : 'Paused; all OAuth handshakes are blocked.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleToggleStatus}
+                  disabled={togglingStatus}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-black text-xs font-semibold text-slate-700 dark:text-neutral-300 hover:text-[#FA812F] hover:border-[#FA812F] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {isActive ? 'Suspend' : 'Activate'}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Right Column: Redirect URIs, OIDC Endpoints & SDK Integration */}
+        {/* Right Column: Origins, Redirect URIs, OIDC Endpoints & SDK Integration */}
         <div className="lg:col-span-6 space-y-6">
+
+          {/* 3.5. AUTHORIZED JAVASCRIPT ORIGINS CARD */}
+          <div className="app-panel p-6 sm:p-8">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h2 className="app-panel-title">
+                Authorized JavaScript origins
+              </h2>
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 border border-slate-200 dark:border-neutral-800">
+                {applicationTypeLabel}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-6">
+              For use with requests from a browser (scheme + host + optional port, no path).
+            </p>
+
+            <div className="space-y-2 mb-6">
+              {javascriptOrigins.length === 0 ? (
+                <div className="p-4 rounded-lg border border-dashed border-slate-200 dark:border-neutral-800 text-center text-xs text-slate-400 dark:text-neutral-500">
+                  No JavaScript origins added yet.
+                </div>
+              ) : (
+                javascriptOrigins.map((origin) => (
+                  <div
+                    key={origin}
+                    className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 text-xs font-mono text-slate-700 dark:text-neutral-300"
+                  >
+                    <span className="truncate mr-2">{origin}</span>
+                    <button
+                      onClick={() => handleRemoveOrigin(origin)}
+                      className="text-slate-400 hover:text-rose-500 transition-colors p-1 cursor-pointer shrink-0"
+                      title="Remove origin"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form onSubmit={handleAddOrigin} className="flex gap-2">
+              <input
+                type="url"
+                required
+                value={newOrigin}
+                onChange={(e) => setNewOrigin(e.target.value)}
+                placeholder="http://localhost:3000"
+                className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-xs text-slate-900 dark:text-white"
+              />
+              <button
+                type="submit"
+                className="btn-orange px-4 py-2 text-xs font-semibold shrink-0 cursor-pointer flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Origin</span>
+              </button>
+            </form>
+          </div>
 
           {/* 4. REDIRECT URIs CARD */}
           <div className="app-panel p-6 sm:p-8">
@@ -988,168 +808,29 @@ export function ClientPage() {
               </button>
             </form>
           </div>
-
-          {/* 5. PROTOCOL ENDPOINTS CONSOLE */}
-          <div className="app-panel p-6 sm:p-8">
-            <h2 className="app-panel-title mb-2 flex items-center gap-2">
-              <Server className="w-5 h-5 text-[#FA812F]" />
-              <span>OAuth 2.0 & OIDC Endpoints</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-4">
-              Standard protocol URLs for client integrations, token exchanges, and user claims.
-            </p>
-
-            <div className="space-y-3 font-mono text-xs">
-              
-              {/* Authorization Endpoint */}
-              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 flex items-center justify-between gap-2">
-                <div className="truncate">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block font-sans">
-                    Authorization Endpoint (GET)
-                  </span>
-                  <span className="text-slate-800 dark:text-neutral-200 truncate">{authEndpoint}</span>
-                </div>
-                <button
-                  onClick={() => copyToClipboard(authEndpoint, 'auth_ep')}
-                  className="p-1 text-slate-400 hover:text-[#FA812F] cursor-pointer shrink-0"
-                >
-                  {copiedKey === 'auth_ep' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-
-              {/* Token Endpoint */}
-              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 flex items-center justify-between gap-2">
-                <div className="truncate">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block font-sans">
-                    Token Endpoint (POST)
-                  </span>
-                  <span className="text-slate-800 dark:text-neutral-200 truncate">{tokenEndpoint}</span>
-                </div>
-                <button
-                  onClick={() => copyToClipboard(tokenEndpoint, 'tok_ep')}
-                  className="p-1 text-slate-400 hover:text-[#FA812F] cursor-pointer shrink-0"
-                >
-                  {copiedKey === 'tok_ep' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-
-              {/* UserInfo Endpoint */}
-              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 flex items-center justify-between gap-2">
-                <div className="truncate">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block font-sans">
-                    Userinfo Endpoint (GET)
-                  </span>
-                  <span className="text-slate-800 dark:text-neutral-200 truncate">{userinfoEndpoint}</span>
-                </div>
-                <button
-                  onClick={() => copyToClipboard(userinfoEndpoint, 'userinfo_ep')}
-                  className="p-1 text-slate-400 hover:text-[#FA812F] cursor-pointer shrink-0"
-                >
-                  {copiedKey === 'userinfo_ep' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-
-              {/* Discovery Document */}
-              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 flex items-center justify-between gap-2">
-                <div className="truncate">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block font-sans">
-                    Discovery Document (.well-known)
-                  </span>
-                  <span className="text-slate-800 dark:text-neutral-200 truncate">{discoveryDoc}</span>
-                </div>
-                <button
-                  onClick={() => copyToClipboard(discoveryDoc, 'disc_ep')}
-                  className="p-1 text-slate-400 hover:text-[#FA812F] cursor-pointer shrink-0"
-                >
-                  {copiedKey === 'disc_ep' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-
-              {/* JWKS URI */}
-              <div className="p-2.5 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 flex items-center justify-between gap-2">
-                <div className="truncate">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block font-sans">
-                    JWKS URI (Public Signing Keys)
-                  </span>
-                  <span className="text-slate-800 dark:text-neutral-200 truncate">{jwksUri}</span>
-                </div>
-                <button
-                  onClick={() => copyToClipboard(jwksUri, 'jwks_ep')}
-                  className="p-1 text-slate-400 hover:text-[#FA812F] cursor-pointer shrink-0"
-                >
-                  {copiedKey === 'jwks_ep' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-
-            </div>
-          </div>
-
-          {/* 6. SDK INTEGRATION CODE */}
-          <div className="app-panel p-6 sm:p-8">
-            <h2 className="app-panel-title mb-2 flex items-center gap-2">
-              <Terminal className="w-5 h-5 text-[#FA812F]" />
-              <span>Integration Example (@anuj304/pramaan)</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-4">
-              Install the official Pramaan SDK and initialize with your client credentials.
-            </p>
-
-            <pre className="p-3.5 rounded-xl bg-slate-100 dark:bg-neutral-900 border border-slate-300 dark:border-neutral-800 text-[11px] font-mono text-slate-800 dark:text-neutral-200 overflow-x-auto leading-relaxed">
-{`import { PramaanClient } from '@anuj304/pramaan';
-
-const client = new PramaanClient({
-  clientId: '${clientId}',
-  clientSecret: process.env.PRAMAAN_CLIENT_SECRET, // Never expose in frontend
-  redirectUri: '${redirectUris[0] || 'https://' + domain + '/callback'}',
-  issuer: '${window.location.origin}',
-});`}
-            </pre>
-          </div>
-
-          {/* 7. DANGER ZONE */}
-          <div className="bg-white dark:bg-black border border-rose-200 dark:border-rose-950/40 rounded-2xl p-6 sm:p-8 shadow-sm">
-            <h2 className="text-lg font-bold text-rose-600 dark:text-rose-400 mb-2 flex items-center gap-2">
-              <Trash2 className="w-5 h-5" />
-              <span>Danger Zone</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-4">
-              Permanently delete this application and invalidate all user tokens.
-            </p>
-
-            <button
-              type="button"
-              onClick={handleDeleteClient}
-              disabled={deleting}
-              className="px-4 py-2.5 rounded-lg border border-rose-300 dark:border-rose-900/60 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <Trash2 className="w-4 h-4 shrink-0" />
-              <span>{deleting ? 'Deleting Application…' : 'Delete Application'}</span>
-            </button>
-          </div>
-
         </div>
       </div>
 
-      {/* Edit Details Modal */}
+      {/* Edit Name Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="app-dialog w-full max-w-md p-6 sm:p-8 relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80">
+          <div className="app-dialog w-full max-w-md p-6 relative">
             <button
               onClick={() => setShowEditModal(false)}
               className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 dark:hover:text-neutral-200 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-xl bg-orange-500/10 text-[#FA812F] flex items-center justify-center">
-                <Edit3 className="w-5 h-5" />
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-9 h-9 rounded-lg bg-orange-500/10 text-[#FA812F] flex items-center justify-center">
+                <Edit3 className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="app-panel-title">
-                  Edit Application Details
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Edit Client Name
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-neutral-400">
-                  Update application name and domain
+                  Update the display name for this OAuth client
                 </p>
               </div>
             </div>
@@ -1157,33 +838,16 @@ const client = new PramaanClient({
             <form onSubmit={handleUpdateDetails} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
-                  Application Name
+                  Client Name
                 </label>
                 <input
                   type="text"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  placeholder="e.g. Acme Dashboard"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#FA812F] transition-colors"
+                  placeholder="e.g. Web client 1"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-neutral-800 bg-white dark:bg-black text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#FA812F] transition-colors"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
-                  Application Domain
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editDomain}
-                  onChange={(e) => setEditDomain(e.target.value)}
-                  placeholder="e.g. acme.com or localhost:3000"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#FA812F] transition-colors"
-                />
-                <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-1">
-                  Note: Changing the domain will reset DNS TXT verification to Pending.
-                </p>
               </div>
 
               <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-100 dark:border-neutral-900">

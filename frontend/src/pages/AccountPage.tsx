@@ -140,6 +140,12 @@ export function AccountPage() {
     }
   }, [isAuthenticated, fetchAccount]);
 
+  useEffect(() => {
+    const resetTab = () => setActiveTab('profile');
+    window.addEventListener('pramaan:reset-account-tab', resetTab);
+    return () => window.removeEventListener('pramaan:reset-account-tab', resetTab);
+  }, []);
+
   // Handle local image file upload -> convert to Base64 Data URL
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -337,15 +343,7 @@ export function AccountPage() {
   }
 
   return (
-    <div className="app-workspace py-10 transition-colors">
-      <div className="mb-8">
-        <h1 className="app-screen-title">
-          Account Portal
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-neutral-400 mt-1">
-          Manage your personal identity credentials, user avatar, active sessions, and authorized apps.
-        </p>
-      </div>
+    <div className="app-workspace py-6 transition-colors">
 
       {/* Tabs */}
       <div className="app-account-tabs flex flex-wrap gap-1.5 mb-8 text-sm font-semibold">
@@ -387,15 +385,11 @@ export function AccountPage() {
           <div className="app-panel p-6 sm:p-8">
             <h2 className="app-panel-title mb-6 flex items-center gap-2">
               <User className="w-5 h-5 text-[#FA812F]" />
-              <span>Personal Details & Avatar</span>
+              <span>Personal Details</span>
             </h2>
 
-            {/* USER AVI (AVATAR) DISPLAY & UPLOADER */}
-            <div className="mb-6 p-4 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50/50 dark:bg-neutral-900/50">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-3">
-                User Avatar (Profile Picture)
-              </label>
-
+            {/* Avatar Display & Uploader */}
+            <div className="mb-6 pb-6 border-b border-slate-100 dark:border-neutral-900">
               <div className="flex flex-col sm:flex-row items-center gap-5">
                 {/* Big Avatar Circle */}
                 <div className="relative group shrink-0">
@@ -464,7 +458,7 @@ export function AccountPage() {
                   />
 
                   <p className="text-[11px] text-slate-400 dark:text-neutral-500">
-                    Supports JPG, PNG, WebP or SVG up to 2MB. Stored with your secure profile.
+                    JPG, PNG, WebP or SVG up to 2MB.
                   </p>
                 </div>
               </div>
