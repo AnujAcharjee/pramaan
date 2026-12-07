@@ -1,13 +1,37 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --brand-orange: #FF9644;
   --brand-orange-dark: #FA812F;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --pramaan-ink: var(--color-slate-900);
+  --pramaan-muted: var(--color-slate-600);
+  --pramaan-line: var(--color-slate-200);
+  --pramaan-strong-line: var(--color-slate-300);
+  --pramaan-accent: color-mix(in srgb, var(--brand-orange-dark) 64%, black);
+  --pramaan-success: var(--color-emerald-700);
+  --pramaan-surface: #fff;
+  --pramaan-soft: var(--color-slate-50);
+  --pramaan-radius: 1.5rem;
+  --pramaan-grid: color-mix(in srgb, var(--pramaan-muted) 9%, transparent);
+}
+
+.dark {
+  --pramaan-ink: #fff;
+  --pramaan-muted: var(--color-neutral-400);
+  --pramaan-line: var(--color-neutral-800);
+  --pramaan-strong-line: var(--color-neutral-700);
+  --pramaan-accent: var(--brand-orange);
+  --pramaan-success: var(--color-emerald-400);
+  --pramaan-surface: #000;
+  --pramaan-soft: var(--color-neutral-950);
+}
 
 html {
   scroll-behavior: smooth;
@@ -35,28 +59,217 @@ html.dark body {
   color: #f8fafc;
 }
 
+/* Shared surfaces for account, authentication, and developer screens. */
+.app-workspace {
+  width: min(100% - clamp(2rem, 8vw, 7rem), 74rem);
+  margin-inline: auto;
+}
+
+.app-header {
+  border-bottom: 1px solid var(--pramaan-line);
+  background: color-mix(in srgb, var(--pramaan-surface) 88%, transparent);
+  backdrop-filter: blur(16px) saturate(135%);
+}
+
+@media (max-width: 39.999rem) {
+  .app-header-with-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: .45rem;
+    padding-block: .5rem;
+  }
+
+  .app-header-left {
+    display: contents;
+  }
+
+  .app-header-workspace {
+    position: relative;
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .app-header-workspace .app-dialog {
+    max-width: 100%;
+  }
+
+  .app-header-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.app-panel,
+.app-dialog,
+.app-auth-card,
+.app-workspace-nav,
+.app-workspace-heading {
+  background-color: var(--pramaan-surface);
+  border: 1px solid var(--pramaan-line);
+  border-radius: var(--pramaan-radius);
+}
+
+.app-dialog {
+  box-shadow: 0 12px 30px rgb(0 0 0 / 12%);
+}
+
+.app-auth-card,
+.app-workspace-heading {
+  background-image:
+    linear-gradient(to bottom, transparent, var(--pramaan-surface) 9rem),
+    linear-gradient(var(--pramaan-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pramaan-grid) 1px, transparent 1px);
+  background-size: 100% 100%, 2rem 2rem, 2rem 2rem;
+  background-position: center top;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 4%);
+}
+
+.app-workspace-heading,
+.app-workspace-nav {
+  padding: clamp(.85rem, 2vw, 1.5rem);
+}
+
+.app-workspace-nav {
+  background-color: var(--pramaan-soft);
+}
+
+.app-screen-title,
+.app-panel-title {
+  color: var(--pramaan-ink);
+  font-weight: 680;
+  font-optical-sizing: auto;
+}
+
+.app-screen-title {
+  font-size: clamp(1.5rem, 3.3vw, 2.2rem);
+  letter-spacing: -.045em;
+  line-height: 1.12;
+}
+
+.app-panel-title {
+  font-size: 1.125rem;
+  letter-spacing: -.025em;
+  line-height: 1.3;
+}
+
+:is(.app-auth-card, .app-panel, .app-dialog) :where(
+  input:not([type]),
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="url"],
+  input[type="search"],
+  select,
+  textarea
+) {
+  border-radius: .75rem;
+}
+
+.app-account-tabs {
+  width: fit-content;
+  padding: .35rem;
+  border: 1px solid var(--pramaan-line);
+  border-radius: 1rem;
+  background: var(--pramaan-soft);
+}
+
+.app-account-tab {
+  min-height: 2.75rem;
+  padding: .45rem .75rem;
+  border: 1px solid transparent;
+  border-radius: .65rem;
+  color: var(--pramaan-muted);
+  transition: color .16s ease-out, background-color .16s ease-out;
+}
+
+.app-account-tab:hover,
+.app-account-tab-active,
+.app-nav-active {
+  border: 1px solid var(--pramaan-strong-line);
+  background: var(--pramaan-surface);
+  color: var(--pramaan-accent);
+}
+
+:where(a, button, input, select, textarea, video, pre):focus-visible {
+  outline: 2px solid var(--pramaan-accent);
+  outline-offset: 2px;
+}
+
 /* Brand Button */
 .btn-orange {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, #FF9644 0%, #FA812F 100%);
-  color: #ffffff;
-  font-weight: 600;
-  border-radius: 0.5rem;
-  box-shadow: 0 4px 14px rgba(250, 129, 47, 0.22);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  background: linear-gradient(135deg, var(--brand-orange), var(--brand-orange-dark));
+  color: var(--color-slate-900);
+  font-weight: 650;
+  border-radius: 999px;
+  transition: background-color .16s ease-out, transform .18s ease-out;
   cursor: pointer;
-  border: 1px solid rgba(255, 150, 68, 0.45);
+  border: 1px solid transparent;
 }
 
-.btn-orange:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(250, 129, 47, 0.32);
-  background: linear-gradient(135deg, #fa812f 0%, #FF9644 100%);
+.btn-orange:hover:not(:disabled) {
+  background: var(--brand-orange);
 }
 
-.btn-orange:active {
-  transform: translateY(0);
+/* §1 Response: instant pointer-down feedback */
+.btn-orange:active:not(:disabled),
+.pressable:active {
+  transform: scale(0.97);
+  transition: transform 100ms ease-out;
+}
+
+/* §15 Optical Typography: size-specific tracking & leading */
+.type-display {
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+  font-optical-sizing: auto;
+}
+
+.type-title {
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-optical-sizing: auto;
+}
+
+.type-micro {
+  letter-spacing: 0.06em;
+}
+
+/* §14 Accessibility: reduced motion & transparency */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .btn-orange:active:not(:disabled) {
+    transform: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 150ms !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .app-header {
+    border-color: var(--pramaan-muted);
+    background: var(--pramaan-surface);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  header {
+    background-color: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+  html.dark header {
+    background-color: #000000 !important;
+  }
 }

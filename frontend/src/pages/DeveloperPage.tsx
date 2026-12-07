@@ -342,7 +342,7 @@ export function DeveloperPage({ openCreateModal = false }: DeveloperPageProps) {
   if (!isAuthenticated) {
     return (
       <div className="min-h-[75vh] flex items-center justify-center px-4 py-16 bg-white dark:bg-black transition-colors">
-        <div className="w-full max-w-md bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-10 shadow-xl text-center">
+        <div className="w-full max-w-md app-auth-card p-8 sm:p-10 text-center">
           <div className="w-14 h-14 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-[#FA812F] flex items-center justify-center mx-auto mb-5">
             <Lock className="w-7 h-7" />
           </div>
@@ -373,13 +373,13 @@ export function DeveloperPage({ openCreateModal = false }: DeveloperPageProps) {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 transition-colors">
+    <div className="app-workspace py-10 transition-colors">
       
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
         <div>
           <div className="flex items-center gap-2.5 mb-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            <h1 className="app-screen-title">
               Developer Hub
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-orange-500/10 text-[#FA812F] border border-orange-500/20">
@@ -411,7 +411,7 @@ export function DeveloperPage({ openCreateModal = false }: DeveloperPageProps) {
 
       {/* METRICS & DEVELOPER STATS SUMMARY */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 shadow-xs">
+        <div className="app-panel p-4 sm:p-5">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-neutral-400">Total Applications</span>
             <Layers className="w-4 h-4 text-slate-400 dark:text-neutral-500" />
@@ -420,7 +420,7 @@ export function DeveloperPage({ openCreateModal = false }: DeveloperPageProps) {
           <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-0.5">Active & registered clients</p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 shadow-xs">
+        <div className="app-panel p-4 sm:p-5">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Production Mode</span>
             <Rocket className="w-4 h-4 text-emerald-500" />
@@ -429,7 +429,7 @@ export function DeveloperPage({ openCreateModal = false }: DeveloperPageProps) {
           <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-0.5">HTTPS verified live apps</p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 shadow-xs">
+        <div className="app-panel p-4 sm:p-5">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">Development Mode</span>
             <Terminal className="w-4 h-4 text-amber-500" />
@@ -438,7 +438,7 @@ export function DeveloperPage({ openCreateModal = false }: DeveloperPageProps) {
           <p className="text-[11px] text-slate-400 dark:text-neutral-500 mt-0.5">Localhost & staging sandboxes</p>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 shadow-xs">
+        <div className="app-panel p-4 sm:p-5">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-[#FA812F]">Verified Domains</span>
             <ShieldCheck className="w-4 h-4 text-[#FA812F]" />
@@ -449,7 +449,7 @@ export function DeveloperPage({ openCreateModal = false }: DeveloperPageProps) {
       </div>
 
       {/* OIDC DISCOVERY BANNER */}
-      <div className="mb-8 p-4 sm:p-5 rounded-2xl bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+      <div className="app-workspace-heading mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-[#FA812F] block mb-0.5">
             OIDC Discovery Document

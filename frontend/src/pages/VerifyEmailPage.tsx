@@ -42,13 +42,13 @@ export function VerifyEmailPage() {
         <PramaanLogo size="lg" />
       </div>
 
-      <div className="w-full max-w-md bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-10 shadow-xl text-center">
+      <div className="w-full max-w-md app-auth-card p-8 sm:p-10 text-center">
         
         <div className="w-14 h-14 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-[#FA812F] flex items-center justify-center mx-auto mb-6">
           <Mail className="w-7 h-7" />
         </div>
 
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
+        <h1 className="app-screen-title mb-2">
           Verify your email
         </h1>
 

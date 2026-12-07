@@ -312,7 +312,7 @@ export function AccountPage() {
   if (!isAuthenticated) {
     return (
       <div className="min-h-[75vh] flex items-center justify-center px-4 py-16 bg-white dark:bg-black transition-colors">
-        <div className="w-full max-w-md bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-10 shadow-xl text-center">
+        <div className="w-full max-w-md app-auth-card p-8 sm:p-10 text-center">
           <div className="w-14 h-14 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-[#FA812F] flex items-center justify-center mx-auto mb-5">
             <Lock className="w-7 h-7" />
           </div>
@@ -337,9 +337,9 @@ export function AccountPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 transition-colors">
+    <div className="app-workspace py-10 transition-colors">
       <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+        <h1 className="app-screen-title">
           Account Portal
         </h1>
         <p className="text-sm text-slate-500 dark:text-neutral-400 mt-1">
@@ -348,33 +348,33 @@ export function AccountPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-neutral-800 gap-6 mb-8 text-sm font-semibold">
+      <div className="app-account-tabs flex flex-wrap gap-1.5 mb-8 text-sm font-semibold">
         <button
           onClick={() => setActiveTab('profile')}
-          className={`pb-3 border-b-2 cursor-pointer transition-colors ${
+          className={`app-account-tab cursor-pointer ${
             activeTab === 'profile'
-              ? 'border-[#FA812F] text-[#FA812F]'
-              : 'border-transparent text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'app-account-tab-active'
+              : ''
           }`}
         >
           Profile & Security
         </button>
         <button
           onClick={() => setActiveTab('sessions')}
-          className={`pb-3 border-b-2 cursor-pointer transition-colors ${
+          className={`app-account-tab cursor-pointer ${
             activeTab === 'sessions'
-              ? 'border-[#FA812F] text-[#FA812F]'
-              : 'border-transparent text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'app-account-tab-active'
+              : ''
           }`}
         >
           Active Sessions ({sessions.length})
         </button>
         <button
           onClick={() => setActiveTab('consents')}
-          className={`pb-3 border-b-2 cursor-pointer transition-colors ${
+          className={`app-account-tab cursor-pointer ${
             activeTab === 'consents'
-              ? 'border-[#FA812F] text-[#FA812F]'
-              : 'border-transparent text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'app-account-tab-active'
+              : ''
           }`}
         >
           Connected Apps ({consents.length})
@@ -384,8 +384,8 @@ export function AccountPage() {
       {/* Profile Tab */}
       {activeTab === 'profile' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
+          <div className="app-panel p-6 sm:p-8">
+            <h2 className="app-panel-title mb-6 flex items-center gap-2">
               <User className="w-5 h-5 text-[#FA812F]" />
               <span>Personal Details & Avatar</span>
             </h2>
@@ -536,9 +536,9 @@ export function AccountPage() {
 
           <div className="space-y-6">
             {/* Two-Factor Authentication Card */}
-            <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
+            <div className="app-panel p-6 sm:p-8">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h2 className="app-panel-title flex items-center gap-2">
                   <Shield className="w-5 h-5 text-[#FA812F]" />
                   <span>Two-Factor Authentication</span>
                 </h2>
@@ -592,8 +592,8 @@ export function AccountPage() {
             </div>
 
             {/* Password & Security Card */}
-            <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+            <div className="app-panel p-6 sm:p-8">
+              <h2 className="app-panel-title mb-4 flex items-center gap-2">
                 <Lock className="w-5 h-5 text-[#FA812F]" />
                 <span>Password & Security</span>
               </h2>
@@ -637,8 +637,8 @@ export function AccountPage() {
 
       {/* Active Sessions Tab */}
       {activeTab === 'sessions' && (
-        <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+        <div className="app-panel p-6 sm:p-8">
+          <h2 className="app-panel-title mb-2 flex items-center gap-2">
             <Laptop className="w-5 h-5 text-[#FA812F]" />
             <span>Active Login Sessions</span>
           </h2>
@@ -672,8 +672,8 @@ export function AccountPage() {
 
       {/* Connected Apps Tab */}
       {activeTab === 'consents' && (
-        <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+        <div className="app-panel p-6 sm:p-8">
+          <h2 className="app-panel-title mb-2 flex items-center gap-2">
             <Shield className="w-5 h-5 text-[#FA812F]" />
             <span>Authorized Third-Party Applications</span>
           </h2>

@@ -108,9 +108,9 @@ export function ConsentPage() {
   if (!requestId) {
     return (
       <div className="min-h-[80vh] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 text-center shadow-lg">
+        <div className="max-w-md w-full app-auth-card p-8 text-center">
           <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Invalid Consent Request</h2>
+          <h2 className="app-screen-title mb-2">Invalid Consent Request</h2>
           <p className="text-sm text-slate-500 dark:text-neutral-400 mb-6">
             Missing required request_id parameter. Please start authentication from your application.
           </p>
@@ -128,7 +128,7 @@ export function ConsentPage() {
         <PramaanLogo size="lg" />
       </div>
 
-      <div className="w-full max-w-lg bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-10 shadow-2xl">
+      <div className="w-full max-w-lg app-auth-card p-8 sm:p-10">
         
         {/* Client Header */}
         <div className="flex items-center gap-4 pb-6 border-b border-slate-100 dark:border-neutral-800">
@@ -142,7 +142,7 @@ export function ConsentPage() {
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white truncate">
+              <h2 className="app-screen-title truncate">
                 {client?.name || 'Application'}
               </h2>
               {client?.domainStatus === 'VERIFIED' && (

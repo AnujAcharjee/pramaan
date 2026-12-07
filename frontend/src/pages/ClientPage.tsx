@@ -467,7 +467,7 @@ export function ClientPage() {
   if (!isAuthenticated) {
     return (
       <div className="min-h-[75vh] flex items-center justify-center px-4 py-16 bg-white dark:bg-black transition-colors">
-        <div className="w-full max-w-md bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-10 shadow-xl text-center">
+        <div className="w-full max-w-md app-auth-card p-8 sm:p-10 text-center">
           <div className="w-14 h-14 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-[#FA812F] flex items-center justify-center mx-auto mb-5">
             <Lock className="w-7 h-7" />
           </div>
@@ -493,7 +493,7 @@ export function ClientPage() {
 
   if (loading && !client) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 transition-colors">
+      <div className="app-workspace py-10 transition-colors">
         <div className="h-10 w-72 bg-slate-200 dark:bg-neutral-800 rounded mb-8 animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-6 h-64 bg-slate-200 dark:bg-neutral-800 rounded-2xl animate-pulse" />
@@ -505,7 +505,7 @@ export function ClientPage() {
 
   if (error && !client) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
+      <div className="app-workspace py-16 text-center">
         <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center justify-center mx-auto mb-4">
           <AlertCircle className="w-7 h-7" />
         </div>
@@ -538,7 +538,7 @@ export function ClientPage() {
   const jwksUri = `${window.location.origin}/.well-known/jwks.json`;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 transition-colors">
+    <div className="app-workspace py-10 transition-colors">
       
       {/* Top Breadcrumb & Actions Bar */}
       <div className="mb-6">
@@ -555,7 +555,7 @@ export function ClientPage() {
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 mb-8">
         <div>
           <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            <h1 className="app-screen-title">
               {clientName}
             </h1>
 
@@ -656,8 +656,8 @@ export function ClientPage() {
         <div className="lg:col-span-6 space-y-6">
 
           {/* 1. DEVELOPER CONTROLS & ENVIRONMENT OPTIONS */}
-          <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+          <div className="app-panel p-6 sm:p-8">
+            <h2 className="app-panel-title mb-2 flex items-center gap-2">
               <Sliders className="w-5 h-5 text-[#FA812F]" />
               <span>Developer Options & Architecture</span>
             </h2>
@@ -799,8 +799,8 @@ export function ClientPage() {
           </div>
 
           {/* 2. OAUTH CREDENTIALS CARD */}
-          <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+          <div className="app-panel p-6 sm:p-8">
+            <h2 className="app-panel-title mb-4 flex items-center gap-2">
               <Key className="w-5 h-5 text-[#FA812F]" />
               <span>OAuth Client Credentials</span>
             </h2>
@@ -872,9 +872,9 @@ export function ClientPage() {
           </div>
 
           {/* 3. DOMAIN VERIFICATION CARD */}
-          <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div className="app-panel p-6 sm:p-8">
             <div className="flex items-center justify-between mb-2">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <h2 className="app-panel-title flex items-center gap-2">
                 <Globe className="w-5 h-5 text-[#FA812F]" />
                 <span>Domain Ownership Verification</span>
               </h2>
@@ -936,8 +936,8 @@ export function ClientPage() {
         <div className="lg:col-span-6 space-y-6">
 
           {/* 4. REDIRECT URIs CARD */}
-          <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
+          <div className="app-panel p-6 sm:p-8">
+            <h2 className="app-panel-title mb-2">
               Allowed Callback Redirect URIs
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mb-6">
@@ -990,8 +990,8 @@ export function ClientPage() {
           </div>
 
           {/* 5. PROTOCOL ENDPOINTS CONSOLE */}
-          <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+          <div className="app-panel p-6 sm:p-8">
+            <h2 className="app-panel-title mb-2 flex items-center gap-2">
               <Server className="w-5 h-5 text-[#FA812F]" />
               <span>OAuth 2.0 & OIDC Endpoints</span>
             </h2>
@@ -1085,8 +1085,8 @@ export function ClientPage() {
           </div>
 
           {/* 6. SDK INTEGRATION CODE */}
-          <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+          <div className="app-panel p-6 sm:p-8">
+            <h2 className="app-panel-title mb-2 flex items-center gap-2">
               <Terminal className="w-5 h-5 text-[#FA812F]" />
               <span>Integration Example (@anuj304/pramaan)</span>
             </h2>
@@ -1133,7 +1133,7 @@ const client = new PramaanClient({
       {/* Edit Details Modal */}
       {showEditModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl w-full max-w-md p-6 sm:p-8 shadow-2xl relative">
+          <div className="app-dialog w-full max-w-md p-6 sm:p-8 relative">
             <button
               onClick={() => setShowEditModal(false)}
               className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 dark:hover:text-neutral-200 transition-colors cursor-pointer"
@@ -1145,7 +1145,7 @@ const client = new PramaanClient({
                 <Edit3 className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="app-panel-title">
                   Edit Application Details
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-neutral-400">

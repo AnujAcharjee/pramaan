@@ -24,7 +24,7 @@ export function Footer() {
 
   return (
     <footer className="border-t border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-950 pt-12 pb-8 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="app-workspace">
         
         {/* Main 3-Column Footer Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12 pb-10 border-b border-slate-200 dark:border-neutral-900">

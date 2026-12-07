@@ -4,7 +4,7 @@ import { Home, ArrowLeft } from 'lucide-react';
 export function NotFoundPage() {
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-16 bg-white dark:bg-black transition-colors">
-      <div className="max-w-md w-full bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-10 shadow-xl text-center">
+      <div className="max-w-md w-full app-auth-card p-8 sm:p-10 text-center">
         
         {/* 404 Illustration */}
         <div className="flex justify-center mb-6">
@@ -15,7 +15,7 @@ export function NotFoundPage() {
           />
         </div>
 
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
+        <h1 className="app-screen-title mb-2">
           Page not found
         </h1>
 

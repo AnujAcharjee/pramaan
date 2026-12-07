@@ -18,7 +18,7 @@ export function OAuthHandshakeLoader({
 }: OAuthHandshakeLoaderProps) {
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-10 shadow-xl text-center">
+      <div className="w-full max-w-md app-auth-card p-8 sm:p-10 text-center">
         
         {/* Animated Brand Pulse with Pramaan 'P' Logo */}
         <div className="relative mx-auto w-16 h-16 mb-6 flex items-center justify-center">
@@ -32,7 +32,7 @@ export function OAuthHandshakeLoader({
           </div>
         </div>
 
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mb-2">
+        <h2 className="app-screen-title mb-2">
           {isError ? 'Authorization Issue' : `Connecting to ${clientName}`}
         </h2>
 
