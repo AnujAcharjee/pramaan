@@ -319,24 +319,32 @@ describe('Redirect URI Validation Policy', () => {
     );
   });
 
-  it('should allow registered custom domain in production mode once verified (HTTPS only)', () => {
-    const uri = clientService.normalizeAndValidateURI(
+  it('should allow registered custom domain in production mode once verified (HTTP and HTTPS)', () => {
+    const httpsUri = clientService.normalizeAndValidateURI(
       'https://clientapp.com/callback',
       OAUTH_CLIENT_ENVIRONMENTS.PRODUCTION,
       registeredDomain,
       'VERIFIED',
     );
-    assert.strictEqual(uri, 'https://clientapp.com/callback');
+    assert.strictEqual(httpsUri, 'https://clientapp.com/callback');
 
-    // Insecure HTTP should fail in production
+    const httpUri = clientService.normalizeAndValidateURI(
+      'http://clientapp.com/callback',
+      OAUTH_CLIENT_ENVIRONMENTS.PRODUCTION,
+      registeredDomain,
+      'VERIFIED',
+    );
+    assert.strictEqual(httpUri, 'http://clientapp.com/callback');
+
+    // Non-HTTP(S) protocols should still fail
     assert.throws(() => {
       clientService.normalizeAndValidateURI(
-        'http://clientapp.com/callback',
+        'ftp://clientapp.com/callback',
         OAUTH_CLIENT_ENVIRONMENTS.PRODUCTION,
         registeredDomain,
         'VERIFIED',
       );
-    }, /Use HTTPS in production/i);
+    }, /Invalid redirect URI protocol/i);
   });
 });
 

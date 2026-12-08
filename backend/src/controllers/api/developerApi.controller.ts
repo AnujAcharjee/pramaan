@@ -383,10 +383,7 @@ export class DeveloperApiController {
       }
 
       const client = await this.getOwnedClient(clientId, req.user.id);
-      const normalizedURI =
-        client.environment === OAUTH_CLIENT_ENVIRONMENTS.PRODUCTION
-          ? clientService.normalizeAndValidateURI(trimmedUri, client.environment, client.domain, client.domainStatus)
-          : parsedUrl.toString();
+      const normalizedURI = parsedUrl.toString();
       if (client.redirectURIs?.includes(normalizedURI)) {
         throw new AppError('Redirect URI already exists', 400, ErrorCode.INVALID_REDIRECT_URI);
       }

@@ -437,7 +437,7 @@ export class ClientController extends BaseController {
         return res.redirect(
           303,
           `/client/${client_id}?warning=${encodeURIComponent(
-            `Switched to Production mode. All ${clearedRedirectsCount} previously saved redirect URI(s) have been deleted. Please register your HTTPS redirect URI(s) matching "${client.domain}".`,
+            `Switched to Production mode. All ${clearedRedirectsCount} previously saved redirect URI(s) have been deleted. Please register your HTTP or HTTPS redirect URI(s) matching "${client.domain}".`,
           )}`,
         );
       }

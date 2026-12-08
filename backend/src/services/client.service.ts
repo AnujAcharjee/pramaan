@@ -296,14 +296,6 @@ export class ClientService {
       throw new AppError('Redirect URI must not include fragments', 400, ErrorCode.INVALID_REDIRECT_URI);
     }
 
-    if (environment === OAUTH_CLIENT_ENVIRONMENTS.PRODUCTION && !isHttps) {
-      throw new AppError(
-        'Invalid redirect URI. Use HTTPS in production.',
-        400,
-        ErrorCode.INVALID_REDIRECT_URI,
-      );
-    }
-
     if (!isHttps && !isHttp) {
       throw new AppError('Invalid redirect URI protocol', 400, ErrorCode.INVALID_REDIRECT_URI);
     }
@@ -588,10 +580,7 @@ export class ClientService {
       if (parsed.hash) {
         throw new AppError('Redirect URI must not include fragments', 400, ErrorCode.INVALID_REDIRECT_URI);
       }
-      const normalizedURI =
-        projectEnvironment === OAUTH_CLIENT_ENVIRONMENTS.PRODUCTION
-          ? this.normalizeAndValidateURI(sanitized, projectEnvironment, normalizedDomain, projectDomainStatus)
-          : parsed.toString();
+      const normalizedURI = parsed.toString();
       if (!redirectURIs.includes(normalizedURI)) {
         redirectURIs.push(normalizedURI);
       }
