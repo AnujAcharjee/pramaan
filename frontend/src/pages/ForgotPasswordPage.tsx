@@ -50,13 +50,13 @@ export function ForgotPasswordPage() {
 
   return (
     <div className="min-h-[85vh] flex items-center justify-center px-4 py-12 bg-white dark:bg-black transition-colors">
-      <div className="w-full max-w-md bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-10 shadow-xl">
+      <div className="w-full max-w-md app-auth-card p-8 sm:p-10">
         
         <div className="text-center mb-8 flex flex-col items-center">
           <Link to="/" className="mb-4 inline-block hover:opacity-90 transition-opacity">
             <PramaanLogo size="xl" withText={false} />
           </Link>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="app-screen-title">
             Reset password
           </h1>
           <p className="text-sm text-slate-500 dark:text-neutral-400 mt-1">

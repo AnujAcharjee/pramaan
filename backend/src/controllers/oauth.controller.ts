@@ -52,23 +52,24 @@ export class OAuthController extends BaseController {
     const requestId = req.query.request_id as string;
     const authReq = await this.oauthService.getAuthorizationRequest(requestId);
     const client = await this.clientService.getClient(authReq.clientId);
+    const branding = await this.clientService.getConsentBranding(client);
 
     const user = req.user?.id ? await this.accountService.get(req.user.id) : null;
 
     res.render('pages/oauth/consent', {
-      title: `Authorize ${client.name}`,
+      title: `Authorize ${branding.name}`,
       robots: 'noindex, nofollow',
       requestId: authReq.id,
       clientId: authReq.clientId,
-      clientName: client.name,
+      clientName: branding.name,
       clientDomain: client.domain,
       clientEnvironment: client.environment,
-      clientAvatar: client.avatar,
+      clientAvatar: branding.avatar,
       domainStatus: client.domainStatus,
       redirectUri: authReq.redirectUri,
       scopes: authReq.scopes,
       user,
-      client,
+      client: { ...client, ...branding },
     });
   });
 

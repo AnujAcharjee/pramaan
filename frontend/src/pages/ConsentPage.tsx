@@ -12,54 +12,49 @@ interface ClientInfo {
   domainStatus: string;
 }
 
+interface ConsentDetails {
+  client: ClientInfo;
+  scopes: string[];
+  user: { name: string; email: string } | null;
+  alreadyConsented: boolean;
+  redirectUrl?: string;
+}
+
 export function ConsentPage() {
   const [searchParams] = useSearchParams();
   const requestId = searchParams.get('request_id');
 
   const [loading, setLoading] = useState(false);
-  const [client, setClient] = useState<ClientInfo | null>(null);
-  const [scopes, setScopes] = useState<string[]>(['openid', 'profile', 'email']);
-  const [userName, setUserName] = useState<string>('Current User');
-  const [userEmail, setUserEmail] = useState<string>('user@example.com');
+  const [result, setResult] = useState<{ requestId: string; details: ConsentDetails | null } | null>(null);
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
 
   useEffect(() => {
-    // In production, fetches client metadata from /api/v1/oauth/consent-details?request_id=...
-    if (requestId) {
-      fetch(`/api/v1/oauth/consent-details?request_id=${encodeURIComponent(requestId)}`, {
-        credentials: 'include',
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data?.alreadyConsented && data?.redirectUrl) {
-            window.location.replace(data.redirectUrl);
-            return;
-          }
-          if (data?.client) setClient(data.client);
-          if (data?.scopes) setScopes(data.scopes);
-          if (data?.user) {
-            setUserName(data.user.name);
-            setUserEmail(data.user.email);
-          }
-        })
-        .catch(() => {
-          // Provide sensible defaults if API endpoint is still spinning up
-          setClient({
-            id: 'client_id',
-            name: 'OpenSpace',
-            domain: 'openspace.anujacharjee.com',
-            environment: 'DEVELOPMENT',
-            domainStatus: 'VERIFIED',
-          });
+    if (!requestId) return;
+    const controller = new AbortController();
+
+    async function loadConsent(id: string) {
+      try {
+        const response = await fetch(`/api/v1/oauth/consent-details?request_id=${encodeURIComponent(id)}`, {
+          credentials: 'include',
+          signal: controller.signal,
         });
-    } else {
-      setClient({
-        id: 'client_id',
-        name: 'Application',
-        domain: 'localhost',
-        environment: 'DEVELOPMENT',
-        domainStatus: 'UNVERIFIED',
-      });
+        if (!response.ok) throw new Error('Could not load consent details');
+        const details: ConsentDetails = await response.json();
+        if (controller.signal.aborted) return;
+
+        if (details.alreadyConsented && details.redirectUrl) {
+          window.location.replace(details.redirectUrl);
+          return;
+        }
+
+        setResult({ requestId: id, details: details.client ? details : null });
+      } catch {
+        if (!controller.signal.aborted) setResult({ requestId: id, details: null });
+      }
     }
+
+    void loadConsent(requestId);
+    return () => controller.abort();
   }, [requestId]);
 
   const handleDecision = async (decision: 'approve' | 'deny') => {
@@ -105,14 +100,27 @@ export function ConsentPage() {
     setLoading(false);
   };
 
-  if (!requestId) {
+  if (requestId && result?.requestId !== requestId) {
     return (
       <div className="min-h-[80vh] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 text-center shadow-lg">
+        <div className="app-auth-card px-8 py-6 flex items-center gap-3" role="status">
+          <Loader2 className="w-5 h-5 animate-spin text-[#FA812F]" aria-hidden="true" />
+          Loading authorization request…
+        </div>
+      </div>
+    );
+  }
+
+  if (!requestId || !result?.details) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center p-4">
+        <div className="max-w-md w-full app-auth-card p-8 text-center">
           <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Invalid Consent Request</h2>
+          <h2 className="app-screen-title mb-2">Invalid Consent Request</h2>
           <p className="text-sm text-slate-500 dark:text-neutral-400 mb-6">
-            Missing required request_id parameter. Please start authentication from your application.
+            {requestId
+              ? 'We couldn’t load this authorization request. Please start authentication again from your application.'
+              : 'Missing required request_id parameter. Please start authentication from your application.'}
           </p>
           <a href="/signin" className="btn-orange text-sm px-6 py-2.5">
             Return to Pramaan
@@ -122,30 +130,38 @@ export function ConsentPage() {
     );
   }
 
+  const { client, scopes, user } = result.details;
+  const logo = client.avatar;
+
   return (
     <div className="min-h-[85vh] relative flex flex-col items-center justify-center px-4 py-12 bg-white dark:bg-black transition-colors">
       <div className="mb-6">
         <PramaanLogo size="lg" />
       </div>
 
-      <div className="w-full max-w-lg bg-white dark:bg-black border border-slate-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-10 shadow-2xl">
+      <div className="w-full max-w-lg app-auth-card p-8 sm:p-10">
         
         {/* Client Header */}
         <div className="flex items-center gap-4 pb-6 border-b border-slate-100 dark:border-neutral-800">
           <div className="w-14 h-14 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-[#FA812F] flex items-center justify-center font-bold text-xl shrink-0">
-            {client?.avatar ? (
-              <img src={client.avatar} alt={client.name} className="w-full h-full rounded-2xl object-cover" />
+            {logo && logo !== failedLogo ? (
+              <img
+                src={logo}
+                alt=""
+                className="w-full h-full rounded-2xl object-contain"
+                onError={() => setFailedLogo(logo)}
+              />
             ) : (
-              client?.name?.slice(0, 1).toUpperCase() || 'A'
+              client.name.slice(0, 1).toUpperCase()
             )}
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white truncate">
-                {client?.name || 'Application'}
+              <h2 className="app-screen-title truncate">
+                {client.name}
               </h2>
-              {client?.domainStatus === 'VERIFIED' && (
+              {client.domainStatus === 'VERIFIED' && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   <ShieldCheck className="w-3 h-3" />
                   Verified
@@ -155,31 +171,33 @@ export function ConsentPage() {
 
             <p className="text-xs text-slate-500 dark:text-neutral-400 flex items-center gap-1.5 mt-0.5 truncate">
               <Globe className="w-3.5 h-3.5 shrink-0" />
-              <span>{client?.domain || 'localhost'}</span>
+              <span>{client.domain}</span>
               <span className="text-slate-300 dark:text-neutral-700">•</span>
               <span className="uppercase text-[10px] font-mono font-semibold text-slate-500 dark:text-neutral-400">
-                {client?.environment || 'DEVELOPMENT'}
+                {client.environment}
               </span>
             </p>
           </div>
         </div>
 
         {/* User Identity Chip */}
-        <div className="my-6 p-3 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <UserCheck className="w-4 h-4 text-[#FA812F]" />
-            <div>
-              <p className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">{userName}</p>
-              <p className="text-[11px] text-slate-500 dark:text-neutral-400 leading-tight">{userEmail}</p>
+        {user && (
+          <div className="mt-6 p-3 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <UserCheck className="w-4 h-4 text-[#FA812F]" />
+              <div>
+                <p className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">{user.name}</p>
+                <p className="text-[11px] text-slate-500 dark:text-neutral-400 leading-tight">{user.email}</p>
+              </div>
             </div>
+            <span className="text-[11px] font-semibold text-slate-400 dark:text-neutral-500">
+              Signed in
+            </span>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400 dark:text-neutral-500">
-            Signed in
-          </span>
-        </div>
+        )}
 
         {/* Scopes breakdown */}
-        <div className="space-y-3 mb-8">
+        <div className="space-y-3 mt-6 mb-8">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-neutral-500">
             Requested Permissions
           </h3>

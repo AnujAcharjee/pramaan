@@ -11,17 +11,21 @@ import { AppCrypto } from '../utils/crypto.js';
 import {
   OAUTH_CLIENT_TYPES,
   OAUTH_CLIENT_ENVIRONMENTS,
+  OAUTH_APPLICATION_TYPES,
   CRYPTO_ALGORITHMS,
   type OAuthClientType,
   type OAuthClientEnvironment,
+  type OAuthApplicationType,
 } from '../utils/constant.js';
 
 export type ClientView = {
   id: string;
   userId?: string;
+  projectId?: string | null;
   name: string;
   domain: string;
   avatar: string | null;
+  applicationType: OAuthApplicationType;
   domainStatus: 'PENDING' | 'VERIFIED';
   domainVerificationToken: string | null;
   domainVerificationMethod: string;
@@ -29,6 +33,7 @@ export type ClientView = {
   clientType: OAuthClientType;
   environment: OAuthClientEnvironment;
   enforcePKCE: boolean;
+  javascriptOrigins: string[];
   redirectURIs: string[];
   isActive: boolean;
   revokedAt: Date | null;
@@ -39,13 +44,16 @@ export type ClientView = {
 export type AllClientsView = {
   id: string;
   userId?: string;
+  projectId?: string | null;
   name: string;
   domain: string;
   avatar: string | null;
+  applicationType: OAuthApplicationType;
   environment: OAuthClientEnvironment;
   domainStatus: 'PENDING' | 'VERIFIED';
   clientType: OAuthClientType;
   enforcePKCE: boolean;
+  javascriptOrigins: string[];
   redirectURIs: string[];
   isActive: boolean;
   createdAt: Date;
@@ -55,11 +63,13 @@ export interface ClientUpdateInput {
   name?: string;
   domain?: string;
   avatar?: string | null;
+  applicationType?: OAuthApplicationType;
   domainStatus?: 'PENDING' | 'VERIFIED';
   domainVerificationToken?: string | null;
   domainVerificationMethod?: string;
   domainVerifiedAt?: Date | null;
   clientType?: OAuthClientType;
+  javascriptOrigins?: string[];
   redirectURIs?: string[];
   clientSecretHash?: string | null;
   environment?: OAuthClientEnvironment;
@@ -285,13 +295,6 @@ export class ClientService {
     if (url.hash) {
       throw new AppError('Redirect URI must not include fragments', 400, ErrorCode.INVALID_REDIRECT_URI);
     }
-    if (environment === OAUTH_CLIENT_ENVIRONMENTS.PRODUCTION && !isHttps) {
-      throw new AppError(
-        'Invalid redirect URI. Use HTTPS in production.',
-        400,
-        ErrorCode.INVALID_REDIRECT_URI,
-      );
-    }
 
     if (!isHttps && !isHttp) {
       throw new AppError('Invalid redirect URI protocol', 400, ErrorCode.INVALID_REDIRECT_URI);
@@ -372,6 +375,39 @@ export class ClientService {
     return url.toString();
   }
 
+  normalizeAndValidateOrigin(originInput: string): string {
+    const trimmed = originInput.trim();
+    if (!trimmed || /\s/.test(trimmed)) {
+      throw new AppError('Invalid JavaScript origin format', 400, ErrorCode.INVALID_INPUT);
+    }
+    if (trimmed.includes('*')) {
+      throw new AppError('Wildcard JavaScript origins are not allowed', 400, ErrorCode.INVALID_INPUT);
+    }
+
+    let url: URL;
+    try {
+      url = new URL(trimmed);
+    } catch {
+      throw new AppError('Invalid JavaScript origin format', 400, ErrorCode.INVALID_INPUT);
+    }
+
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new AppError('JavaScript origin must use http or https protocol', 400, ErrorCode.INVALID_INPUT);
+    }
+    if (url.username || url.password) {
+      throw new AppError('JavaScript origin must not include credentials', 400, ErrorCode.INVALID_INPUT);
+    }
+    if (url.pathname !== '/' || url.search || url.hash) {
+      throw new AppError(
+        'JavaScript origin must not include a path, query, or fragment (e.g., https://example.com)',
+        400,
+        ErrorCode.INVALID_INPUT,
+      );
+    }
+
+    return url.origin;
+  }
+
   // -------------- VERIFY CLIENT ----------------
 
   async verifyClient(input: { clientId: string; clientSecret: string }) {
@@ -430,64 +466,143 @@ export class ClientService {
 
   async createClient(input: {
     userId: string;
+    projectId?: string;
     name: string;
-    domain: string;
-    clientType: OAuthClientType;
+    domain?: string;
+    applicationType?: OAuthApplicationType;
+    clientType?: OAuthClientType;
     environment?: OAuthClientEnvironment;
+    javascriptOrigins?: string[];
     redirectURI?: string;
+    redirectURIs?: string[];
   }) {
-    const normalizedName = input.name.trim().toLowerCase();
-    if (!normalizedName) {
+    const trimmedName = input.name.trim();
+    if (!trimmedName) {
       throw new AppError('Client name is required', 400, ErrorCode.INVALID_INPUT);
     }
 
-    const normalizedDomain = this.normalizeAndValidateDomain(input.domain, true);
+    let projectDomain: string | undefined;
+    let projectDomainStatus: 'PENDING' | 'VERIFIED' = 'PENDING';
+    let projectEnvironment: OAuthClientEnvironment =
+      input.environment || OAUTH_CLIENT_ENVIRONMENTS.DEVELOPMENT;
+    let projectLogo: string | null = null;
+
+    if (input.projectId) {
+      const project = await prisma.project.findUnique({
+        where: { id: input.projectId },
+        select: {
+          id: true,
+          userId: true,
+          domain: true,
+          domainStatus: true,
+          environment: true,
+          logo: true,
+        },
+      });
+      if (!project || project.userId !== input.userId) {
+        throw new AppError('Project not found', 404, ErrorCode.NOT_FOUND);
+      }
+      projectDomain = project.domain;
+      projectDomainStatus = project.domainStatus;
+      projectEnvironment = input.environment || project.environment;
+      projectLogo = project.logo;
+    }
+
+    const normalizedDomain = this.normalizeAndValidateDomain(
+      input.domain || projectDomain || 'localhost',
+      true,
+    );
 
     const existingClients = await prisma.oAuthClient.findMany({
-      where: { userId: input.userId },
+      where: {
+        userId: input.userId,
+        ...(input.projectId ? { projectId: input.projectId } : {}),
+      },
       select: { name: true },
     });
 
     const hasDuplicateName = existingClients.some(
-      (client) => client.name.trim().toLowerCase() === normalizedName.toLowerCase(),
+      (client) => client.name.trim().toLowerCase() === trimmedName.toLowerCase(),
     );
 
     if (hasDuplicateName) {
       throw new AppError('Client name already exists', 409, ErrorCode.ALREADY_EXISTS);
     }
 
+    const applicationType: OAuthApplicationType =
+      input.applicationType || OAUTH_APPLICATION_TYPES.WEB;
+
+    const resolvedClientType: OAuthClientType =
+      input.clientType ||
+      (applicationType === OAUTH_APPLICATION_TYPES.WEB
+        ? OAUTH_CLIENT_TYPES.CONFIDENTIAL
+        : OAUTH_CLIENT_TYPES.PUBLIC);
+
     const { clientSecret, clientSecretHash } =
-      input.clientType === OAUTH_CLIENT_TYPES.CONFIDENTIAL ?
+      resolvedClientType === OAUTH_CLIENT_TYPES.CONFIDENTIAL ?
         await this.generateClientSecret()
       : { clientSecret: null, clientSecretHash: null };
 
     const domainVerificationToken = crypto.randomBytes(32).toString('hex');
 
+    const javascriptOrigins: string[] = [];
+    if (Array.isArray(input.javascriptOrigins)) {
+      for (const rawOrigin of input.javascriptOrigins) {
+        if (!rawOrigin || !rawOrigin.trim()) continue;
+        const normalizedOrigin = this.normalizeAndValidateOrigin(rawOrigin);
+        if (!javascriptOrigins.includes(normalizedOrigin)) {
+          javascriptOrigins.push(normalizedOrigin);
+        }
+      }
+    }
+
     const redirectURIs: string[] = [];
-    if (input.redirectURI) {
-      const sanitized = input.redirectURI.trim();
-      const normalizedURI = this.normalizeAndValidateURI(
-        sanitized,
-        OAUTH_CLIENT_ENVIRONMENTS.DEVELOPMENT,
-        normalizedDomain,
-        'PENDING',
-      );
-      redirectURIs.push(normalizedURI);
+    const rawRedirects = [
+      ...(input.redirectURI ? [input.redirectURI] : []),
+      ...(Array.isArray(input.redirectURIs) ? input.redirectURIs : []),
+    ];
+
+    for (const rawUri of rawRedirects) {
+      if (!rawUri || !rawUri.trim()) continue;
+      const sanitized = rawUri.trim();
+      let parsed: URL;
+      try {
+        parsed = new URL(sanitized);
+      } catch {
+        throw new AppError('Invalid redirect URI format', 400, ErrorCode.INVALID_REDIRECT_URI);
+      }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new AppError('Redirect URI must use http or https protocol', 400, ErrorCode.INVALID_REDIRECT_URI);
+      }
+      if (parsed.username || parsed.password) {
+        throw new AppError('Redirect URI must not include credentials', 400, ErrorCode.INVALID_REDIRECT_URI);
+      }
+      if (parsed.hash) {
+        throw new AppError('Redirect URI must not include fragments', 400, ErrorCode.INVALID_REDIRECT_URI);
+      }
+      const normalizedURI = parsed.toString();
+      if (!redirectURIs.includes(normalizedURI)) {
+        redirectURIs.push(normalizedURI);
+      }
     }
 
     const client = await prisma.oAuthClient.create({
       data: {
         userId: input.userId,
-        name: normalizedName,
+        ...(input.projectId ? { projectId: input.projectId } : {}),
+        name: input.projectId ? trimmedName : trimmedName.toLowerCase(),
         domain: normalizedDomain,
-        domainStatus: 'PENDING',
+        avatar: projectLogo,
+        applicationType,
+        domainStatus: input.projectId ? projectDomainStatus : 'PENDING',
         domainVerificationToken,
         domainVerificationMethod: 'DNS_TXT',
         domainVerifiedAt: null,
-        clientType: input.clientType,
-        environment: OAUTH_CLIENT_ENVIRONMENTS.DEVELOPMENT,
+        clientType: resolvedClientType,
+        environment: projectEnvironment,
         clientSecretHash,
         enforcePKCE: true,
+        javascriptOrigins,
         redirectURIs,
         isActive: true,
       },
@@ -496,16 +611,19 @@ export class ClientService {
     return {
       id: client.id,
       userId: client.userId,
+      projectId: client.projectId,
       name: client.name,
       domain: client.domain,
       domainStatus: client.domainStatus,
       domainVerificationToken: client.domainVerificationToken,
       domainVerificationMethod: client.domainVerificationMethod,
       domainVerifiedAt: client.domainVerifiedAt,
+      applicationType: client.applicationType,
       clientType: client.clientType,
       environment: client.environment,
       avatar: client.avatar,
       enforcePKCE: client.enforcePKCE,
+      javascriptOrigins: client.javascriptOrigins,
       redirectURIs: client.redirectURIs,
       isActive: client.isActive,
       clientSecret,
@@ -513,6 +631,20 @@ export class ClientService {
   }
 
   // -------- GET CLIENT --------
+
+  async getConsentBranding(client: Pick<ClientView, 'projectId' | 'name' | 'avatar'>) {
+    const project = client.projectId
+      ? await prisma.project.findUnique({
+          where: { id: client.projectId },
+          select: { appName: true, logo: true },
+        })
+      : null;
+
+    return {
+      name: project?.appName?.trim() || client.name,
+      avatar: project ? project.logo : client.avatar,
+    };
+  }
 
   async getClient(clientId: string): Promise<ClientView> {
     const cached = await redis.get(this.clientCacheKey(clientId));
@@ -525,9 +657,11 @@ export class ClientService {
       select: {
         id: true,
         userId: true,
+        projectId: true,
         name: true,
         domain: true,
         avatar: true,
+        applicationType: true,
         domainStatus: true,
         domainVerificationToken: true,
         domainVerificationMethod: true,
@@ -535,6 +669,7 @@ export class ClientService {
         clientType: true,
         environment: true,
         enforcePKCE: true,
+        javascriptOrigins: true,
         redirectURIs: true,
         isActive: true,
         revokedAt: true,
@@ -572,6 +707,7 @@ export class ClientService {
         ...(updates.name !== undefined && { name: updates.name }),
         ...(updates.domain !== undefined && { domain: updates.domain }),
         ...(updates.avatar !== undefined && { avatar: updates.avatar }),
+        ...(updates.applicationType !== undefined && { applicationType: updates.applicationType }),
         ...(updates.domainStatus !== undefined && { domainStatus: updates.domainStatus }),
         ...(updates.domainVerificationToken !== undefined && {
           domainVerificationToken: updates.domainVerificationToken,
@@ -581,6 +717,7 @@ export class ClientService {
         }),
         ...(updates.domainVerifiedAt !== undefined && { domainVerifiedAt: updates.domainVerifiedAt }),
         ...(updates.clientType !== undefined && { clientType: updates.clientType }),
+        ...(updates.javascriptOrigins !== undefined && { javascriptOrigins: updates.javascriptOrigins }),
         ...(updates.redirectURIs !== undefined && { redirectURIs: updates.redirectURIs }),
         ...(updates.clientSecretHash !== undefined && { clientSecretHash: updates.clientSecretHash }),
         ...(updates.environment !== undefined && { environment: updates.environment }),
@@ -591,9 +728,11 @@ export class ClientService {
       select: {
         id: true,
         userId: true,
+        projectId: true,
         name: true,
         domain: true,
         avatar: true,
+        applicationType: true,
         domainStatus: true,
         domainVerificationToken: true,
         domainVerificationMethod: true,
@@ -601,6 +740,7 @@ export class ClientService {
         clientType: true,
         environment: true,
         enforcePKCE: true,
+        javascriptOrigins: true,
         redirectURIs: true,
         isActive: true,
         revokedAt: true,
@@ -814,6 +954,33 @@ export class ClientService {
     return { redirectURI: input.normalizedURI, removed: true };
   }
 
+  // -------- JAVASCRIPT ORIGINS --------
+
+  async addJavaScriptOrigin(input: {
+    clientId: string;
+    normalizedOrigin: string;
+    existingOrigins: string[];
+  }) {
+    if (input.existingOrigins.includes(input.normalizedOrigin)) {
+      throw new AppError('JavaScript origin already exists', 400, ErrorCode.INVALID_INPUT);
+    }
+    const updated = [...input.existingOrigins, input.normalizedOrigin];
+    await this.update(input.clientId, { javascriptOrigins: updated });
+    await redis.del(this.clientCacheKey(input.clientId));
+    return { origin: input.normalizedOrigin, added: true };
+  }
+
+  async deleteJavaScriptOrigin(input: {
+    clientId: string;
+    normalizedOrigin: string;
+    existingOrigins: string[];
+  }) {
+    const updated = input.existingOrigins.filter((o) => o !== input.normalizedOrigin);
+    await this.update(input.clientId, { javascriptOrigins: updated });
+    await redis.del(this.clientCacheKey(input.clientId));
+    return { origin: input.normalizedOrigin, removed: true };
+  }
+
   // -------- DELETE --------
 
   async delete(clientId: string) {
@@ -852,13 +1019,16 @@ export class ClientService {
       select: {
         id: true,
         userId: true,
+        projectId: true,
         name: true,
         domain: true,
         avatar: true,
+        applicationType: true,
         environment: true,
         domainStatus: true,
         clientType: true,
         enforcePKCE: true,
+        javascriptOrigins: true,
         redirectURIs: true,
         isActive: true,
         createdAt: true,

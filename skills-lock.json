@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "skills": {
+    "apple-design": {
+      "source": "local/.agents/skills/apple-design",
+      "sourceType": "local",
+      "computedHash": "7fcbc33e46cc7a5451fbd82a883218bd466645ccbba7e20ac1f2cc31fa31c5d9"
+    },
+    "backend": {
+      "source": "local/.agents/skills/backend",
+      "sourceType": "local",
+      "computedHash": "83c32753a0d7e8187740b8187740b9faf1754b66d974f58833348be36b36495fb87"
+    },
+    "frontend": {
+      "source": "local/.agents/skills/frontend",
+      "sourceType": "local",
+      "computedHash": "38c5196930b4704273a759a4b833778c30b9ce691e8edb6eda4a5ca4d748819a"
+    }
+  }
+}

@@ -6,6 +6,7 @@ services:
     volumes:
       - ./src:/app/src:delegated
       - ./prisma:/app/prisma:delegated
+      - ./prisma.config.ts:/app/prisma.config.ts:delegated
       - ./package.json:/app/package.json:delegated
       - ./package-lock.json:/app/package-lock.json:delegated
       - ./tsconfig.json:/app/tsconfig.json:delegated
@@ -17,22 +18,27 @@ services:
       - api_dist:/app/dist
     ports:
       - "8080:8080"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     env_file:
       - .env
+    environment:
+      FRONTEND_URL: "${FRONTEND_URL:-http://localhost:3000}"
     # depends_on:
     #   redis:
     #     condition: service_healthy
     command: |
       sh -c '
-        npm run prisma:generate &&
-        npx concurrently "npm run css:dev" "npm run dev"
+        bun run prisma:generate &&
+        bunx --bun concurrently --kill-others "bun run css:dev" "bun run dev"
       '
     networks:
       - pramaan-dev-network
     restart: unless-stopped
 
   redis:
-    image: redis:8.4.0
+    image: redis:7-alpine
     command: >
       redis-server
       --requirepass ${REDIS_PASSWORD:-devpassword}

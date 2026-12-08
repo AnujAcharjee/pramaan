@@ -15,7 +15,6 @@ import { DeveloperPage } from './pages/DeveloperPage';
 import { ClientPage } from './pages/ClientPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OAuthAuthorizePage } from './pages/OAuthAuthorizePage';
-import { DocsPage } from './pages/DocsPage';
 
 export function App() {
   return (
@@ -46,10 +45,6 @@ export function App() {
                 <Route path="/client/create" element={<DeveloperPage openCreateModal={true} />} />
                 <Route path="/create-client" element={<DeveloperPage openCreateModal={true} />} />
                 <Route path="/client/:id" element={<ClientPage />} />
-
-                {/* Documentation */}
-                <Route path="/docs" element={<DocsPage />} />
-                <Route path="/docs/:slug" element={<DocsPage />} />
 
                 {/* 404 Fallback */}
                 <Route path="*" element={<NotFoundPage />} />

@@ -97,7 +97,7 @@ export function resolveDocHref(href?: string): { internalRoute?: string; externa
 
   if (mappedSlug) {
     return {
-      internalRoute: `/docs/${mappedSlug}${hashPart ? `#${hashPart}` : ''}`,
+      internalRoute: `/developer?tab=docs&doc=${mappedSlug}${hashPart ? `#${hashPart}` : ''}`,
     };
   }
 

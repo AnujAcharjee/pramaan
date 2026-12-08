@@ -91,6 +91,7 @@ export class OAuthApiController {
 
       const authReq = await oauthService.getAuthorizationRequest(requestId);
       const client = await clientService.getClient(authReq.clientId);
+      const branding = await clientService.getConsentBranding(client);
       const user = req.user?.id ? await accountService.get(req.user.id) : null;
 
       let alreadyConsented = false;
@@ -116,11 +117,10 @@ export class OAuthApiController {
         redirectUri: authReq.redirectUri,
         client: {
           id: client.id,
-          name: client.name,
           domain: client.domain,
-          avatar: client.avatar,
           environment: client.environment,
           domainStatus: client.domainStatus,
+          ...branding,
         },
         user: user
           ? {

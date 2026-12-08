@@ -1,6 +1,5 @@
 import helmet from 'helmet';
 import { Express } from 'express';
-import { ENV } from '../config/env.js';
 
 export const setupSecurityHeaders = (app: Express) => {
   // Hide Express fingerprint (reduce attack surface)
@@ -20,7 +19,7 @@ export const setupSecurityHeaders = (app: Express) => {
           fontSrc: ["'self'", 'https:', 'data:'], // allow embedded web fonts
           mediaSrc: ["'self'", 'https://res.cloudinary.com', 'blob:', 'data:'], // allow Cloudinary video streaming
 
-          connectSrc: ["'self'", 'https:'], // restrict XHR / fetch / OAuth calls
+          connectSrc: ["'self'", 'http:', 'https:'], // allow HTTP and HTTPS XHR / fetch / OAuth calls
 
           objectSrc: ["'none'"], // block Flash, plugins, embeds
           frameAncestors: ["'none'"], // prevent clickjacking
@@ -29,12 +28,7 @@ export const setupSecurityHeaders = (app: Express) => {
           // TODO: further restrict formAction to specific trusted domains (e.g. client app URLs) after development
           // formAction: ["'self'", "https://*.pramaan.aunjacharjee.com"],
 
-          ...(ENV.NODE_ENV === 'production' ?
-            {
-              upgradeInsecureRequests: [], // force HTTPS in production
-              formAction: ["'self'", 'https:'], // prevent form submission hijacking
-            }
-          : { formAction: ["'self'", 'http:', 'https:'] }),
+          formAction: ["'self'", 'http:', 'https:'],
         },
       },
 
