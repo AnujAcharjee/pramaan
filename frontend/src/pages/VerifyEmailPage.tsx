@@ -2,6 +2,11 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { Mail, RefreshCw, ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { PramaanLogo } from '../components/PramaanLogo';
+import {
+  BACKEND_UNAVAILABLE_MESSAGE,
+  isBackendUnavailableResponse,
+  parseJsonSafe,
+} from '../utils/backendError';
 
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
@@ -25,12 +30,15 @@ export function VerifyEmailPage() {
       if (res.ok) {
         setMessage('Verification link resent! Please check your inbox.');
       } else {
-        setMessage('If an account exists, a link has been sent.');
+        const data = await parseJsonSafe(res);
+        setMessage(
+          isBackendUnavailableResponse(res, data)
+            ? BACKEND_UNAVAILABLE_MESSAGE
+            : 'If an account exists, a link has been sent.'
+        );
       }
     } catch {
-      window.location.href = `/verify/resend?email=${encodeURIComponent(email)}${
-        flow ? `&flow=${flow}` : ''
-      }${requestId ? `&request_id=${requestId}` : ''}`;
+      setMessage(BACKEND_UNAVAILABLE_MESSAGE);
     } finally {
       setResending(false);
     }

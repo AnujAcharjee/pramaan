@@ -2,6 +2,11 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, CheckCircle, Loader2 } from 'lucide-react';
 import { PramaanLogo } from '../components/PramaanLogo';
+import {
+  BACKEND_UNAVAILABLE_MESSAGE,
+  isBackendUnavailableResponse,
+  parseJsonSafe,
+} from '../utils/backendError';
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -48,11 +53,15 @@ export function ResetPasswordPage() {
       if (res.ok) {
         setSuccess(true);
       } else {
-        const data = await res.json().catch(() => ({}));
-        setError(data.message || 'Reset token expired or invalid.');
+        const data = await parseJsonSafe(res);
+        setError(
+          isBackendUnavailableResponse(res, data)
+            ? BACKEND_UNAVAILABLE_MESSAGE
+            : (data?.message as string) || 'Reset token expired or invalid.'
+        );
       }
     } catch {
-      setError('Failed to reset password. Please try requesting a new link.');
+      setError(BACKEND_UNAVAILABLE_MESSAGE);
     } finally {
       setLoading(false);
     }

@@ -3,11 +3,16 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, AlertCircle, Loader2, Check } from 'lucide-react';
 import { PramaanLogo } from '../components/PramaanLogo';
 import { useAuth } from '../context/AuthContext';
+import {
+  BACKEND_UNAVAILABLE_MESSAGE,
+  isBackendUnavailableResponse,
+  parseJsonSafe,
+} from '../utils/backendError';
 
 export function SignUpPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isAuthenticated, user, loading: authLoading } = useAuth();
+  const { isAuthenticated, user, loading: authLoading, backendUnavailable, setBackendUnavailable } = useAuth();
   const flow = searchParams.get('flow');
   const requestId = searchParams.get('request_id');
 
@@ -73,15 +78,16 @@ export function SignUpPage() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json().catch(() => ({}));
+      const data = await parseJsonSafe(res);
 
       if (res.ok) {
+        setBackendUnavailable(false);
         const verifyParams = new URLSearchParams({ email: email.trim(), success: 'Account created successfully 🎉' });
         if (isOAuthFlow && requestId) {
           verifyParams.set('flow', 'oauth');
           verifyParams.set('request_id', requestId);
         }
-        const targetUrl = data.redirectUrl || `/verify?${verifyParams.toString()}`;
+        const targetUrl = (data?.redirectUrl as string) || `/verify?${verifyParams.toString()}`;
         navigate(targetUrl);
         // Fallback in case SPA route transition needs a direct push
         setTimeout(() => {
@@ -89,11 +95,16 @@ export function SignUpPage() {
             window.location.href = targetUrl;
           }
         }, 150);
+      } else if (isBackendUnavailableResponse(res, data)) {
+        setBackendUnavailable(true);
+        setErrorMessage(BACKEND_UNAVAILABLE_MESSAGE);
       } else {
-        setErrorMessage(data.message || 'Unable to create account. Please check your details.');
+        setBackendUnavailable(false);
+        setErrorMessage((data?.message as string) || 'Unable to create account. Please check your details.');
       }
     } catch {
-      setErrorMessage('Network error. Unable to reach authentication server. Please try again.');
+      setBackendUnavailable(true);
+      setErrorMessage(BACKEND_UNAVAILABLE_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -117,10 +128,10 @@ export function SignUpPage() {
             </p>
           </div>
 
-          {errorMessage && (
+          {(errorMessage || backendUnavailable) && (
             <div className="mb-6 p-3 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center gap-2.5 text-xs text-red-600 dark:text-red-400">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMessage}</span>
+              <span>{errorMessage || BACKEND_UNAVAILABLE_MESSAGE}</span>
             </div>
           )}
 

@@ -1,6 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { OAuthHandshakeLoader } from '../components/OAuthHandshakeLoader';
+import {
+  BACKEND_UNAVAILABLE_MESSAGE,
+  isBackendUnavailableResponse,
+  parseJsonSafe,
+} from '../utils/backendError';
 
 export function OAuthAuthorizePage() {
   const [searchParams] = useSearchParams();
@@ -34,8 +39,15 @@ export function OAuthAuthorizePage() {
       });
 
       if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.message || `Authorization failed with status ${res.status}`);
+        const errorData = await parseJsonSafe(res);
+        if (isBackendUnavailableResponse(res, errorData)) {
+          setIsError(true);
+          setErrorMessage(BACKEND_UNAVAILABLE_MESSAGE);
+          return;
+        }
+        throw new Error(
+          (errorData?.message as string) || `Authorization failed with status ${res.status}`
+        );
       }
 
       const data = await res.json();
@@ -71,16 +83,13 @@ export function OAuthAuthorizePage() {
       throw new Error('Unexpected authorization response');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unable to complete authorization handshake';
-      
-      // Fallback directly to backend SSR route if API route is unreachable
-      if (message.includes('Failed to fetch') || message.includes('NetworkError')) {
-        setStepMessage('Connecting directly to authentication gateway...');
-        window.location.replace(`/api/oauth/authorize${window.location.search}`);
-        return;
-      }
+      const isNetworkFailure =
+        message.includes('Failed to fetch') ||
+        message.includes('NetworkError') ||
+        message.includes('Load failed');
 
       setIsError(true);
-      setErrorMessage(message);
+      setErrorMessage(isNetworkFailure ? BACKEND_UNAVAILABLE_MESSAGE : message);
     }
   }, [clientId, redirectUri]);
 

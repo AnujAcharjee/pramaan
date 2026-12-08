@@ -4,9 +4,22 @@ import { ArrowRight, Eye, EyeOff, AlertCircle, Loader2, Mail } from 'lucide-reac
 import { OAuthHandshakeLoader } from '../components/OAuthHandshakeLoader';
 import { PramaanLogo } from '../components/PramaanLogo';
 import { useAuth } from '../context/AuthContext';
+import {
+  BACKEND_UNAVAILABLE_MESSAGE,
+  isBackendUnavailableResponse,
+  parseJsonSafe,
+} from '../utils/backendError';
 
 export function SignInPage() {
-  const { user, isAuthenticated, loading: authLoading, checkAuth, setUser } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    loading: authLoading,
+    backendUnavailable,
+    setBackendUnavailable,
+    checkAuth,
+    setUser,
+  } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const flow = searchParams.get('flow');
@@ -62,6 +75,7 @@ export function SignInPage() {
       });
 
       if (res.ok) {
+        setBackendUnavailable(false);
         const data = await res.json();
         if (data.requiresMfa) {
           setMfaSent(true);
@@ -96,11 +110,18 @@ export function SignInPage() {
           : '/account';
         navigate(target, { replace: true });
       } else {
-        const err = await res.json().catch(() => ({}));
-        setErrorMessage(err.message || 'Invalid email or password.');
+        const err = await parseJsonSafe(res);
+        if (isBackendUnavailableResponse(res, err)) {
+          setBackendUnavailable(true);
+          setErrorMessage(BACKEND_UNAVAILABLE_MESSAGE);
+        } else {
+          setBackendUnavailable(false);
+          setErrorMessage((err?.message as string) || 'Invalid email or password.');
+        }
       }
     } catch {
-      setErrorMessage('Network error. Unable to reach authentication server. Please try again.');
+      setBackendUnavailable(true);
+      setErrorMessage(BACKEND_UNAVAILABLE_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -143,10 +164,10 @@ export function SignInPage() {
           </div>
 
           {/* Error Banner */}
-          {errorMessage && (
+          {(errorMessage || backendUnavailable) && (
             <div className="mb-6 p-3 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center gap-2.5 text-xs text-red-600 dark:text-red-400">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMessage}</span>
+              <span>{errorMessage || BACKEND_UNAVAILABLE_MESSAGE}</span>
             </div>
           )}
 

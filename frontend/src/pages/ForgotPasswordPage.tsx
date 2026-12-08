@@ -3,9 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
 import { PramaanLogo } from '../components/PramaanLogo';
 import { useAuth } from '../context/AuthContext';
+import {
+  BACKEND_UNAVAILABLE_MESSAGE,
+  isBackendUnavailableResponse,
+  parseJsonSafe,
+} from '../utils/backendError';
 
 export function ForgotPasswordPage() {
-  const { user } = useAuth();
+  const { user, backendUnavailable, setBackendUnavailable } = useAuth();
   const [searchParams] = useSearchParams();
   const flow = searchParams.get('flow');
   const requestId = searchParams.get('request_id');
@@ -13,6 +18,7 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState(user?.email || '');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     if (user?.email && !email) {
@@ -23,6 +29,7 @@ export function ForgotPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setErrorMessage('');
 
     try {
       const isOAuthFlow = flow === 'oauth' && Boolean(requestId);
@@ -35,15 +42,23 @@ export function ForgotPasswordPage() {
         payload.requestId = requestId;
       }
 
-      await fetch('/api/v1/auth/forgot-password', {
+      const res = await fetch('/api/v1/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-    } catch {
-      // Fallback
-    } finally {
+      const data = await parseJsonSafe(res);
+      if (!res.ok && isBackendUnavailableResponse(res, data)) {
+        setBackendUnavailable(true);
+        setErrorMessage(BACKEND_UNAVAILABLE_MESSAGE);
+        return;
+      }
+      setBackendUnavailable(false);
       setSubmitted(true);
+    } catch {
+      setBackendUnavailable(true);
+      setErrorMessage(BACKEND_UNAVAILABLE_MESSAGE);
+    } finally {
       setLoading(false);
     }
   };
@@ -79,6 +94,11 @@ export function ForgotPasswordPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            {(errorMessage || backendUnavailable) && (
+              <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
+                {errorMessage || BACKEND_UNAVAILABLE_MESSAGE}
+              </div>
+            )}
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
                 Email address

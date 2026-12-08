@@ -1,6 +1,8 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { AlertCircle } from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { BACKEND_UNAVAILABLE_MESSAGE } from './utils/backendError';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { LandingPage } from './pages/LandingPage';
@@ -16,6 +18,27 @@ import { ClientPage } from './pages/ClientPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OAuthAuthorizePage } from './pages/OAuthAuthorizePage';
 
+function BackendUnavailableBanner() {
+  const { backendUnavailable } = useAuth();
+  const { pathname } = useLocation();
+
+  if (!backendUnavailable || pathname === '/signin' || pathname === '/signup') {
+    return null;
+  }
+
+  return (
+    <div
+      role="alert"
+      className="w-full bg-red-500/10 border-b border-red-500/20 px-4 py-2.5 text-xs font-medium text-red-700 dark:text-red-400"
+    >
+      <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-center">
+        <AlertCircle className="w-4 h-4 shrink-0" />
+        <span>{BACKEND_UNAVAILABLE_MESSAGE}</span>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -23,6 +46,7 @@ export function App() {
         <ToastProvider>
           <div className="min-h-screen flex flex-col bg-white dark:bg-black text-slate-900 dark:text-white transition-colors">
             <Navbar />
+            <BackendUnavailableBanner />
             
             <main className="flex-1">
               <Routes>
