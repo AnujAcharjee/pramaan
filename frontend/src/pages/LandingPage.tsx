@@ -218,7 +218,7 @@ export function LandingPage() {
       <div className="landing-page">
         <section id="hero" className="landing-shell landing-hero" aria-labelledby="landing-title">
           <div className="landing-hero-copy">
-            <p className="landing-eyebrow"><span /> Open-source identity provider</p>
+            <p className="landing-eyebrow"><span /> Identity provider</p>
             <h1 id="landing-title">Identity for the apps you build.</h1>
             <p className="landing-lead">
               Add sign-in to your apps with OAuth 2.0, OpenID Connect, and Pramaan’s TypeScript SDK.
